@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import case, macos, transcribe
+from . import case_classics as cc
 from .case import BEATS, DEFAULT_CARRY_FIX, DIM_KEYS, DIMENSIONS, SEATS
 from .config import REFERENCES_DIR
 from .state import LockBusy, _read_json, _write_json, file_lock, now, today
@@ -239,6 +240,10 @@ def metrics(words: List[Dict[str, Any]], session: Dict[str, Any], cfg: Dict[str,
     for answer in follow:
         opening = sorted(answer, key=lambda word: float(word["s"]))[:10]
         hedged_openings += int(has_hedge(opening))
+    # The opener (an interview classic before the story) is measured on its own: it never enters the
+    # story, filler or pressure numbers, so their trends stay comparable with sessions that had none.
+    opener_words = sorted(_inside(words, w["opener"]), key=lambda word: float(word["s"])) if w["opener"] else []
+    opener_text = str((session.get("opener") or {}).get("text") or "")
     pause, where = 0.0, ""
     for label, ws in spans:
         for a, b in zip(ws, ws[1:]):
@@ -263,6 +268,12 @@ def metrics(words: List[Dict[str, Any]], session: Dict[str, Any], cfg: Dict[str,
         "pressure_filler_delta": pressure_filler_delta,
         "card_readback": card_readback,
         "hedged_openings": hedged_openings,
+        "opener_first_claim": (cc.first_claim_seconds(opener_words, w["opener"][0], opener_text)
+                               if opener_words else None),
+        "opener_hedged": has_hedge(opener_words[:10]) if opener_words else None,
+        "opener_seconds": round(_speaking(opener_words)) if opener_words else None,
+        "opener_ran_over": (float(opener_words[-1]["e"]) >= w["opener"][1] - 1.0) if opener_words else None,
+        "self_readback": None,          # set by the analysis, which can read the last answer to the same classic
         "story_words": len(story),
         "approximate": offset is None or bool(session.get("ended_early")),
     }
@@ -273,7 +284,38 @@ METRIC_ROWS = (("words_per_minute", "Words per minute", "{:.0f}"), ("fillers_per
                ("thinking_time", "Thinking time (s)", "{:.1f}"),
                ("pressure_filler_delta", "Pressure filler delta/min", "{:+.1f}"),
                ("card_readback", "Card read-back", "{:.1f}%"),
-               ("hedged_openings", "Hedged openings", "{:.0f}/4"))
+               ("hedged_openings", "Hedged openings", "{:.0f}/4"),
+               ("opener_first_claim", "Opener: time to first claim (s)", "{:.0f}"),
+               ("self_readback", "Opener: self read-back", "{:.0f}%"))
+
+
+def opener_window_words(session: Dict[str, Any], transcript: Optional[Dict[str, Any]],
+                        cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The words said on the opener slide of a recorded session (empty when it had no opener)."""
+    from .case_deck import windows
+    if not transcript or not (session.get("opener") or {}).get("classic"):
+        return []
+    span = windows(session, cfg, float(session.get("chapter_offset") or 0.0))["opener"]
+    return sorted(_inside(transcript["words"], span), key=lambda word: float(word["s"])) if span else []
+
+
+def readback_against_last(ctx, session: Dict[str, Any], words: List[Dict[str, Any]]) -> Optional[float]:
+    """Self read-back: this opener against the last recorded answer to the same classic."""
+    op = session.get("opener") or {}
+    if not words or not op.get("classic"):
+        return None
+    hist = _history(ctx)
+    for key in sorted(hist.sessions, reverse=True):
+        prev = hist.sessions[key]
+        if key >= session["date"] or not prev.get("recorded"):
+            continue
+        if (prev.get("opener") or {}).get("classic") != op["classic"]:
+            continue
+        before = opener_window_words(prev, transcribe.load(transcript_path(ctx.paths, dt.date.fromisoformat(key))),
+                                     ctx.cfg)
+        if before:
+            return cc.self_readback(before, words)
+    return None
 
 
 # --------------------------------------------------------------------------- the blind self-score
@@ -294,15 +336,29 @@ def parse_mmss(value: str) -> int:
 
 
 def save_self(ctx, date: dt.date, scores: Optional[Dict[str, int]] = None, skip: bool = False,
-              fix: Optional[str] = None, headline_at: Optional[int] = None) -> Dict[str, Any]:
-    """Blind first: the learner's six scores can be saved once, before they see the coach's."""
+              fix: Optional[str] = None, headline_at: Optional[int] = None,
+              opener: Optional[int] = None) -> Dict[str, Any]:
+    """Blind first: the learner's six scores can be saved once, before they see the coach's. The opener
+    score (one number, 1 to 5) is blind too: before, or together with, the six scores."""
     s = recorded_session(ctx, date)
     if scores and self_done(s):
         raise ScoreError(f"Your blind scores for {date.isoformat()} are already saved; they can't change once the "
                          "coach's are shown. Update the fix with --fix.")
+    if opener is not None:
+        if not isinstance(opener, int) or not 1 <= opener <= 5:
+            raise ScoreError("The opener score is one number from 1 to 5.")
+        if not (s.get("opener") or {}).get("classic"):
+            raise ScoreError(f"The case on {date.isoformat()} had no opener to score.")
+        if (s.get("opener_self") or {}).get("score"):
+            raise ScoreError(f"Your blind opener score for {date.isoformat()} is already saved; it can't change.")
+        if self_done(s):
+            raise ScoreError("The coach's opener score is already visible, so a score now would not be blind. Next "
+                             "time give it with the six: fde-coach case score --self 3,4,2,3,3,4 --opener 3")
 
     def change(x: Dict[str, Any]) -> None:
         stamp = now().isoformat(timespec="seconds")
+        if opener is not None:
+            x["opener_self"] = {"score": int(opener), "at": stamp}
         if scores:
             x["self"] = {"scores": scores, "at": stamp}
         elif skip and not self_done(x):
@@ -352,7 +408,8 @@ def _clean(text: Any, limit: int = 600) -> str:
 
 
 def build_coach_prompt(session: Dict[str, Any], transcript: Optional[Dict[str, Any]], mets: Optional[Dict[str, Any]],
-                       cfg: Dict[str, Any], anchors: Sequence[str] = (), feedback: Sequence[str] = ()) -> str:
+                       cfg: Dict[str, Any], anchors: Sequence[str] = (), feedback: Sequence[str] = (),
+                       evidence: Optional[Dict[str, Any]] = None) -> str:
     from .case_deck import windows
     rubric = (REFERENCES_DIR / "case_rubric.md").read_text(encoding="utf-8")
     names = (cfg.get("case") or {}).get("private_names") or []
@@ -362,9 +419,18 @@ def build_coach_prompt(session: Dict[str, Any], transcript: Optional[Dict[str, A
     offset = float(session.get("chapter_offset") or 0.0)
     w = windows(session, cfg, offset)
     mm = transcribe.mmss
+    op = session.get("opener") or {}
     lines = [f"- Kind: {'Friday story (a real project, anonymized)' if story else 'new case'}; phase "
              f"{session.get('phase')} {session.get('phase_name', '')}; story {mm(int(session.get('story_seconds', 0)))}",
              f"- Domain: {session.get('domain_label', '')}"]
+    if op.get("classic") and w.get("opener"):
+        card = cc.classic(int(op["classic"]))
+        rec = op.get("receiver") or {}
+        role = f"; the role: {redact(str(op['target']), names)}" if op.get("target") else ""
+        lines.append(f"- Opener at {mm(w['opener'][0])}, before the case: interview classic {op['classic']}, "
+                     f"“{card['question']}”, asked as “{op.get('text')}” by the {rec.get('role')} "
+                     f"(cares about {rec.get('cares')}){role}. Write the `opener` block.")
+        lines.append(f"- Opener shape: {card['shape']} The trap: {card['trap']}")
     if story:
         lines.append("- The brief stays on the learner's Mac: work from the transcript alone.")
     else:
@@ -382,8 +448,25 @@ def build_coach_prompt(session: Dict[str, Any], transcript: Optional[Dict[str, A
     for i, (q, span) in enumerate(zip(session.get("follow_ups") or [], w["follow_ups"]), 1):
         lines.append(f"- Follow-up {i} ({SEAT_LABELS.get(q.get('seat'), '')}) at {mm(span[0])}: \u201c{q.get('text')}\u201d")
     lines.append(f"- Question back at {mm(w['question_back'][0])}")
+    if session.get("question_back"):
+        lines.append(f"- The question back is the interviewer's close, “{session['question_back']}”: the learner "
+                     "asks them one question. Also write "
+                     + ("`question_back_kind` and `questions_for_us`." if transcript else "`questions_for_us`."))
     if story:
-        lines.append("- A Friday story: also write `best_for`.")
+        if session.get("story_classic"):
+            lines.append(f"- The story is told as the answer to interview classic {session['story_classic']}: "
+                         f"“{cc.classic(int(session['story_classic']))['question']}”.")
+        lines.append("- A Friday story: also write `best_for` and `probes`.")
+    blocks = ""
+    if op.get("classic") in cc.SELF_CLASSICS and transcript:
+        blocks += ("\n\n# Self-evidence (from the learner's own growth data)\n\n"
+                   + "\n".join(f"- {line}" for line in cc.self_evidence_lines(evidence))
+                   + ("\n\nUse it to check `calibrated_self` and to write `self_check`." if _self_ready(evidence)
+                      else ""))
+    positioning = str((cfg.get("case") or {}).get("positioning") or "").strip()
+    if op.get("classic") in cc.POSITIONING_CLASSICS and positioning and transcript:
+        blocks += (f"\n\n# The learner's positioning line\n\n{_clean(redact(positioning, names), 300)}\n\n"
+                   "Say in `opener.positioning` whether the opener agrees with it.")
     met = ""
     if mets:
         met = ("\n\n# Delivery metrics (computed from the transcript; context only, do not score them)\n\n"
@@ -413,12 +496,108 @@ def build_coach_prompt(session: Dict[str, Any], transcript: Optional[Dict[str, A
         "You are the coach scoring a recorded Case Drill session for a learner preparing for "
         f"{cfg.get('role', 'Forward Deployed Engineer')} interviews. Do not use any tools. Do not ask questions. "
         "Reply with the JSON object only.\n\n"
-        f"# Coach rubric\n\n{rubric}{anchor}{ctx_line}\n\n# The case\n\n" + "\n".join(lines) + met + "\n\n" + tx + fb +
-        prior_fix + "\n\nReturn only the JSON object described in the Output schema section."
+        f"# Coach rubric\n\n{rubric}{anchor}{ctx_line}\n\n# The case\n\n" + "\n".join(lines) + blocks + met + "\n\n"
+        + tx + fb + prior_fix + "\n\nReturn only the JSON object described in the Output schema section."
     )
 
 
-def validate_coach(raw: Any, session: Dict[str, Any], transcript: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List[str]]:
+def _at_ok(at: str, duration: float) -> bool:
+    return bool(re.match(r"^\d{1,2}:[0-5]\d$", at)) and parse_mmss(at) <= duration + 5
+
+
+def _evidence(item: Dict[str, Any], tnorm: List[str], duration: float) -> Tuple[str, str]:
+    """A quote and timestamp kept only when the quote is in the transcript, else both blank."""
+    quote, at = _clean(item.get("quote"), 400), str(item.get("at", ""))
+    if quote and 3 <= _words(quote) <= 40 and _quote_ok(quote, tnorm) and _at_ok(at, duration):
+        return quote, at
+    return "", ""
+
+
+def _self_ready(evidence: Optional[Dict[str, Any]]) -> bool:
+    """Enough blind-scored sessions to check a strengths, weaknesses or pressure answer against."""
+    return bool((evidence or {}).get("ready"))
+
+
+def validate_opener(raw: Any, opener: Dict[str, Any], transcript: Optional[Dict[str, Any]],
+                    evidence: Optional[Dict[str, Any]] = None) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """The opener block: with a transcript a score with evidence, the moves, the trap check and the model
+    answer (headline, proof, bridge); without one the model answer only. A move or trap whose quote is not
+    in the transcript is kept as missing (never a retry); positioning and self_check are optional. On
+    classics 2 and 9 without ready self-evidence, calibrated_self is null and self_check is dropped,
+    whatever the reply says: the learner never reads a mirror held up to data that does not exist."""
+    if not isinstance(raw, dict):
+        return None, ["opener must be an object with score, quote, at, feedback, moves, trap and model_answer"]
+    errors: List[str] = []
+    good: Dict[str, Any] = {}
+    parts = ("headline", "proof", "bridge")
+    ma = raw.get("model_answer")
+    if isinstance(ma, dict) and all(3 <= _words(ma.get(k)) <= 30 for k in parts) and \
+            sum(_words(ma.get(k)) for k in parts) <= 60:
+        good["model_answer"] = {k: _clean(ma[k], 300) for k in parts}
+    else:
+        errors.append("opener.model_answer needs headline, proof and bridge: 3-30 words each, at most 60 in total")
+    if not transcript:
+        return (good if "model_answer" in good else None), errors
+    tnorm = [norm(w["w"]) for w in transcript["words"] if norm(w["w"])]
+    dur = float(transcript.get("duration") or transcript["words"][-1]["e"])
+    score, quote, at, fbk = raw.get("score"), _clean(raw.get("quote"), 400), str(raw.get("at", "")), \
+        _clean(raw.get("feedback"), 300)
+    if not isinstance(score, int) or isinstance(score, bool) or not 1 <= score <= 5:
+        errors.append("opener.score must be an integer from 1 to 5")
+    elif not 3 <= _words(quote) <= 40 or not _quote_ok(quote, tnorm):
+        errors.append("opener.quote must be 3-40 words copied exactly from the transcript")
+    elif not _at_ok(at, dur):
+        errors.append("opener.at must be the m:ss of the quoted line")
+    elif not 4 <= _words(fbk) <= 40:
+        errors.append("opener.feedback must be one sentence of at most 35 words")
+    else:
+        good.update(score=score, quote=quote, at=at, feedback=fbk)
+    keys = cc.opener_move_keys(int(opener["classic"]))
+    raw_moves = raw.get("moves") if isinstance(raw.get("moves"), dict) else {}
+    moves: Dict[str, Any] = {}
+    self_ready = _self_ready(evidence)
+    for key in keys:
+        if key == cc.SELF_MOVE and not self_ready:
+            moves[key] = {"hit": None, "quote": "", "at": ""}
+            continue
+        item = raw_moves.get(key)
+        hit = item.get("hit") if isinstance(item, dict) else "missing"
+        if not (hit is True or hit is False or hit is None):
+            continue
+        if hit is True:
+            q, a = _evidence(item, tnorm, dur)
+            moves[key] = {"hit": True, "quote": q, "at": a} if q else {"hit": None, "quote": "", "at": ""}
+        else:
+            moves[key] = {"hit": hit, "quote": "", "at": ""}
+    if len(moves) == len(keys):
+        good["moves"] = moves
+    else:
+        asked = [k for k in keys if self_ready or k != cc.SELF_MOVE]
+        errors.append("opener.moves must report " + ", ".join(asked) + " (hit true, false or null)")
+    trap = raw.get("trap")
+    avoided = trap.get("avoided") if isinstance(trap, dict) else "missing"
+    if avoided is True or avoided is False or avoided is None:
+        q, a = _evidence(trap, tnorm, dur)
+        good["trap"] = {"avoided": avoided, "quote": q, "at": a}
+    else:
+        errors.append("opener.trap must say avoided true, false or null")
+    pos = raw.get("positioning")
+    if int(opener["classic"]) in cc.POSITIONING_CLASSICS and isinstance(pos, dict) and \
+            (pos.get("agrees") is True or pos.get("agrees") is False or pos.get("agrees") is None):
+        note = _clean(pos.get("note"), 240)
+        good["positioning"] = {"agrees": pos.get("agrees"), "note": note if _words(note) <= 30 else ""}
+    check = raw.get("self_check")
+    if int(opener["classic"]) in cc.SELF_CLASSICS and self_ready and isinstance(check, dict) and \
+            (check.get("match") is True or check.get("match") is False):
+        named, data = _clean(check.get("named"), 160).rstrip(". "), _clean(check.get("data"), 200).rstrip(". ")
+        if 1 <= _words(named) <= 20 and 1 <= _words(data) <= 25:
+            good["self_check"] = {"named": named, "data": data, "match": check["match"]}
+    complete = all(k in good for k in ("score", "moves", "trap", "model_answer"))
+    return (good if complete else None), errors
+
+
+def validate_coach(raw: Any, session: Dict[str, Any], transcript: Optional[Dict[str, Any]],
+                   evidence: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], List[str]]:
     """The sections that pass the rubric, plus the reasons the others were rejected."""
     ok: Dict[str, Any] = {}
     errors: List[str] = []
@@ -526,6 +705,31 @@ def validate_coach(raw: Any, session: Dict[str, Any], transcript: Optional[Dict[
             ok["best_for"] = bf
         else:
             errors.append("best_for must be 3-20 words")
+        probes = raw.get("probes")
+        if isinstance(probes, list) and probes and all(type(p) is int and p in cc.COVERAGE_CLASSICS for p in probes):
+            ok["probes"] = sorted(set(probes))
+        else:
+            errors.append("probes must list the interview classics this story can answer, from 1, 2, 5, 6, 7 and 9")
+    op = session.get("opener") or {}
+    if op.get("classic"):
+        good_opener, opener_errors = validate_opener(raw.get("opener"), op, transcript, evidence)
+        if good_opener:
+            ok["opener"] = good_opener
+        errors += opener_errors
+    if session.get("question_back"):
+        asks = raw.get("questions_for_us")
+        keys = ("their_problem", "how_they_decide", "open_objection")
+        if isinstance(asks, dict) and all(4 <= _words(asks.get(k)) <= 30 and str(asks.get(k)).strip().endswith("?")
+                                          for k in keys):
+            ok["questions_for_us"] = {k: _clean(asks[k], 240) for k in keys}
+        else:
+            errors.append("questions_for_us needs their_problem, how_they_decide and open_objection: one question each, "
+                          "at most 30 words")
+        if transcript:
+            if raw.get("question_back_kind") in cc.QUESTION_BACK_KINDS:
+                ok["question_back_kind"] = raw["question_back_kind"]
+            else:
+                errors.append("question_back_kind must be their_problem, how_they_decide, open_objection or none")
     return ok, errors
 
 
@@ -538,12 +742,32 @@ def required_sections(session: Dict[str, Any], transcript: Optional[Dict[str, An
     if session.get("interrupt_at"):
         req.append("interruption_answer")
     if case.is_story(session):
-        req.append("best_for")
+        req += ["best_for", "probes"]
+    if (session.get("opener") or {}).get("classic"):
+        req.append("opener")
+    if session.get("question_back"):
+        req.append("questions_for_us")
+        if transcript:
+            req.append("question_back_kind")
     return req
 
 
+def self_evidence_for(ctx, session: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The learner's own growth data, for an opener that asks about strengths and weaknesses or pressure
+    (classics 2 and 9): blind-cleared sessions before this one, labels and numbers only."""
+    if (session.get("opener") or {}).get("classic") not in cc.SELF_CLASSICS:
+        return None
+    try:
+        from .case_growth import growth_report
+        day = dt.date.fromisoformat(session["date"])
+        return growth_report(ctx, day - dt.timedelta(days=1))["self_evidence"]
+    except Exception as exc:  # noqa: BLE001 - the opener is still scored, without calibrated_self
+        log.warning("self-evidence for the opener failed: %s", exc)
+        return None
+
+
 def run_coach(ctx, session: Dict[str, Any], transcript: Optional[Dict[str, Any]], mets: Optional[Dict[str, Any]],
-              have: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+              have: Dict[str, Any], evidence: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], List[str]]:
     """Up to two Claude calls; the second names what was rejected. Sections already accepted are kept."""
     from .questions import _wait_for_network, call_claude, extract_json_object
     got = dict(have)
@@ -560,8 +784,8 @@ def run_coach(ctx, session: Dict[str, Any], transcript: Optional[Dict[str, Any]]
         if not missing:
             break
         try:
-            raw = extract_json_object(call_claude(build_coach_prompt(session, transcript, mets, ctx.cfg, anchors, errors),
-                                                  ctx.cfg, ctx.paths))
+            raw = extract_json_object(call_claude(build_coach_prompt(session, transcript, mets, ctx.cfg, anchors, errors,
+                                                                     evidence), ctx.cfg, ctx.paths))
         except Exception as exc:  # noqa: BLE001 - offline, usage limit, garbage: retried by the tick
             log.warning("case coach attempt %d failed: %s", attempt, exc)
             errors = [f"attempt {attempt}: {exc}"]
@@ -569,7 +793,7 @@ def run_coach(ctx, session: Dict[str, Any], transcript: Optional[Dict[str, Any]]
                 break
             continue
         try:
-            accepted, errors = validate_coach(raw, session, transcript)
+            accepted, errors = validate_coach(raw, session, transcript, evidence)
         except Exception as exc:  # noqa: BLE001 - a malformed reply is a rejected attempt, never a crash
             accepted, errors = {}, [f"attempt {attempt}: the reply did not follow the schema ({exc})"]
         got.update({k: v for k, v in accepted.items() if k in missing})
@@ -588,7 +812,7 @@ def start(ctx, date: dt.date) -> None:
             stale.unlink()
 
     def fresh(s: Dict[str, Any]) -> None:
-        for key in ("self", "coach", "fix", "headline_at", "human_scores"):
+        for key in ("self", "opener_self", "coach", "fix", "headline_at", "human_scores"):
             s.pop(key, None)
         s["analysis"] = {"status": "pending", "requested_at": now().isoformat(timespec="seconds")}
 
@@ -637,24 +861,32 @@ def _analyze_locked(ctx, date: dt.date, force: bool) -> Dict[str, Any]:
     elif transcript is None:
         tstate, note = "no-video", "no recording file to transcribe"
     mets = metrics(transcript["words"], s, ctx.cfg, s.get("chapter_offset")) if transcript else None
+    if mets is not None and (s.get("opener") or {}).get("classic"):
+        mets["self_readback"] = readback_against_last(ctx, s, opener_window_words(s, transcript, ctx.cfg))
     cpath = coach_path(ctx.paths, date)
     store = {} if force else _read_json(cpath, {})
     have = {k: v for k, v in store.items() if k in ("scores", "fix", "fix_dimension", "moves", "fix_check",
                                                      "model_answer", "follow_up_answers", "interruption_answer",
-                                                     "best_for")}
+                                                     "best_for", "probes", "opener", "questions_for_us",
+                                                     "question_back_kind")}
     if transcript is None:
         have.pop("scores", None)
         have.pop("fix", None)
         have.pop("fix_dimension", None)
         have.pop("moves", None)
         have.pop("fix_check", None)
-    got, errors = run_coach(ctx, s, transcript, mets, have)
+        have.pop("question_back_kind", None)
+        if isinstance(have.get("opener"), dict) and "score" in have["opener"]:
+            have["opener"] = {"model_answer": have["opener"].get("model_answer")}
+    evidence = self_evidence_for(ctx, s) if transcript else None
+    got, errors = run_coach(ctx, s, transcript, mets, have, evidence)
     missing = [k for k in required_sections(s, transcript) if k not in got]
     cstate = "ready" if not missing else ("partial" if got else "pending")
     if not transcript and not missing:
         cstate = "model-only"
+    extra = {"self_evidence": evidence} if evidence is not None else {}
     _write_json(cpath, dict(got, date=date.isoformat(), updated_at=now().isoformat(timespec="seconds"),
-                            transcript=bool(transcript)))
+                            transcript=bool(transcript), **extra))
     after: Dict[str, Any] = {}
 
     def mark(x: Dict[str, Any]) -> None:
@@ -683,6 +915,17 @@ def _analyze_locked(ctx, date: dt.date, force: bool) -> Dict[str, Any]:
                                               if isinstance(check, dict) else None)
             if isinstance(got.get("moves"), dict):
                 coach_summary["moves"] = {key: (got["moves"].get(key) or {}).get("hit") for key in MOVE_KEYS}
+            opener = got.get("opener") if isinstance(got.get("opener"), dict) else {}
+            if opener.get("score") is not None:
+                # Kept apart from the six dimensions: no trend, gate or quadrant reads it as a case score.
+                coach_summary["opener"] = {
+                    "classic": (x.get("opener") or {}).get("classic"), "score": opener["score"],
+                    "moves": {k: (v or {}).get("hit") for k, v in (opener.get("moves") or {}).items()},
+                    "trap_avoided": (opener.get("trap") or {}).get("avoided"),
+                    "positioning_agrees": (opener.get("positioning") or {}).get("agrees"),
+                    "self_match": (opener.get("self_check") or {}).get("match")}
+            if got.get("question_back_kind"):
+                coach_summary["question_back_kind"] = got["question_back_kind"]
             x["coach"] = coach_summary
         after["self"] = self_done(x)
         after["open"] = bool(a.pop("open_when_ready", False))
@@ -733,9 +976,20 @@ def summary(ctx, date: dt.date) -> Dict[str, Any]:
     if a.get("transcript_note"):
         out["transcript_note"] = a["transcript_note"]
     out["name_check"] = name_flags(ctx, s, transcribe.load(transcript_path(ctx.paths, date)))
+    op = s.get("opener") or {}
+    if op.get("classic"):
+        mine_opener = (s.get("opener_self") or {}).get("score")
+        out["opener"] = {"classic": op["classic"], "question": op.get("question"), "asked_as": op.get("text"),
+                         "self": mine_opener}
+        if self_done(s):
+            theirs = ((s.get("coach") or {}).get("opener") or {}).get("score")
+            out["opener"]["coach"] = theirs if theirs is not None else f"not scored yet ({a.get('coach', 'pending')})"
+            if isinstance(mine_opener, int) and isinstance(theirs, int):
+                out["opener"]["gap"] = mine_opener - theirs
     if not self_done(s):
         out["self"] = None
-        out["coach"] = "hidden until you score yourself (blind): fde-coach case score --self 3,4,2,3,3,4 --fix \"...\""
+        out["coach"] = "hidden until you score yourself (blind): fde-coach case score --self 3,4,2,3,3,4 --fix \"...\"" \
+            + (" --opener 3" if op.get("classic") else "")
         out["order"] = [label for _, label in DIMENSIONS]
         return out
     mine = (s.get("self") or {}).get("scores") or {}
@@ -778,7 +1032,135 @@ overflow:hidden;margin:0 0 22px;font-size:15px}
 .fixbox{background:var(--blue-soft);border-radius:12px;padding:14px 18px;margin:0 0 22px;font-size:18px}
 .fu{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:0 0 12px}
 .fu .q{color:var(--muted);margin:2px 0 8px}.fu .a{font-size:17px;margin:0}
+.move-badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+.move-badge{border-radius:999px;padding:4px 12px;font-size:14px;background:var(--card);border:1px solid var(--line);
+color:var(--muted)}
+.move-badge b{font-weight:600;color:var(--ink)}
+.move-badge.hit{background:var(--teal-soft);border-color:transparent;color:var(--teal)}.move-badge.hit b{color:var(--teal)}
+.move-badge.missed{background:var(--amber-soft);border-color:transparent;color:var(--amber)}
+.move-badge.missed b{color:var(--amber)}
 """
+
+
+def _badges(items: Sequence[Tuple[str, Dict[str, Any], str]]) -> str:
+    out = []
+    for label, item, criterion in items:
+        hit = (item or {}).get("hit")
+        state = "hit" if hit is True else "missed" if hit is False else "unknown"
+        word = "Hit" if hit is True else "Missed" if hit is False else "Not counted"
+        tooltip = criterion + (f'\n{item.get("at", "")}: "{item.get("quote", "")}"' if hit is True else "")
+        out.append(f'<span class="move-badge {state}" title="{_e(tooltip)}"><b>{_e(label)}</b> · {_e(word)}</span>')
+    return '<div class="move-badges">' + "".join(out) + "</div>"
+
+
+def _evidence_line(evidence: Optional[Dict[str, Any]]) -> str:
+    """What the learner's own data said when the coach checked a strengths or pressure answer."""
+    ev = evidence or {}
+    if not ev.get("ready"):
+        return ('<span class="ev">Your data: not enough blind-scored sessions yet '
+                f'({_e(ev.get("paired") or 0)} of 4 paired).</span>')
+    parts = []
+    weakness = ev.get("weakness")
+    if weakness:
+        parts.append(f'Top growth area {_e(weakness["label"])} (watch {_e(weakness["watch_label"])} = '
+                     f'{_e(weakness["watch_value"])}), trend {_e(weakness["trend"])}')
+    strength = ev.get("strength")
+    if strength:
+        parts.append(f'strength with proof {_e(strength["label"])} (coach average '
+                     f'{_e(_fmt(strength.get("coach_average"), "{:.1f}"))})')
+    pressure = ev.get("pressure") or {}
+    parts.append(f'{_e(int(pressure.get("freezes") or 0))} freezes in the last {_e(int(pressure.get("sessions") or 0))} '
+                 f'sessions, trend {_e(pressure.get("freezes_trend", "steady"))}')
+    return '<span class="ev"><b>Your data:</b> ' + "; ".join(parts) + ".</span>"
+
+
+def _opener_section(s: Dict[str, Any], visible: Dict[str, Any], coach: Dict[str, Any], mets: Dict[str, Any]) -> str:
+    """The opener, scored beside the case and never inside the six dimensions."""
+    op = s.get("opener") or {}
+    if not op.get("classic"):
+        return ""
+    card = cc.classic(int(op["classic"]))
+    rec = op.get("receiver") or {}
+    role = f' · the role: {_e(op["target"])}' if op.get("target") else ""
+    head = (f'<h2>The opener: {_e(card["question"])}</h2><p class="sub">Interview classic {_e(op["classic"])}, asked as '
+            f'“{_e(op.get("text"))}” by the {_e(rec.get("role"))} ({_e(rec.get("cares"))}){role}. Shape: '
+            f'{_e(card["shape"])}</p>')
+    if not self_done(s):
+        return head + '<div class="pending">Score yourself first, blind.</div>'
+    ob = visible.get("opener") if isinstance(visible.get("opener"), dict) else {}
+    mine = (s.get("opener_self") or {}).get("score")
+    theirs = ob.get("score")
+    gap = f"{mine - theirs:+d}" if isinstance(mine, int) and isinstance(theirs, int) else ""
+    evidence = (f'<span class="ev"><b>[{_e(ob.get("at"))}]</b> “{_e(ob.get("quote"))}”<br>'
+                f'{_e(ob.get("feedback"))}</span>') if ob.get("quote") else '<span class="ev">-</span>'
+    parts = [head, '<table class="grid"><tr><th>Opener</th><th>You</th><th>Coach</th><th>Gap</th>'
+                   '<th>Evidence and how to move it up</th></tr>'
+                   f'<tr><td><b>{_e(card["label"].capitalize())}</b></td><td class="num">{_e(mine if mine is not None else "-")}</td>'
+                   f'<td class="num">{_e(theirs if theirs is not None else "-")}</td><td class="num">{_e(gap)}</td>'
+                   f'<td>{evidence}</td></tr></table>']
+    moves = ob.get("moves") or {}
+    if moves:
+        parts.append(_badges([(cc.move_info(k)["label"], moves.get(k) or {}, cc.move_info(k)["criterion"])
+                              for k in cc.opener_move_keys(int(op["classic"]))]))
+    lines = []
+    trap = ob.get("trap") or {}
+    trap_text = card["trap"][:1].lower() + card["trap"][1:]      # read on from the bold lead-in
+    if trap.get("avoided") is True:
+        lines.append(f'<b>Trap avoided:</b> {_e(trap_text)}')
+    elif trap.get("avoided") is False:
+        quote = f' <span class="ev"><b>[{_e(trap.get("at"))}]</b> “{_e(trap.get("quote"))}”</span>' \
+            if trap.get("quote") else ""
+        lines.append(f'<b>Fell into the trap:</b> {_e(trap_text)}{quote}')
+    pos = ob.get("positioning")
+    if isinstance(pos, dict) and pos.get("agrees") is not None:
+        verdict = "the answer agrees with it" if pos["agrees"] else "the answer strays from it"
+        note = f' <span class="ev">{_e(pos.get("note"))}</span>' if pos.get("note") else ""
+        lines.append(f'<b>Positioning line:</b> {verdict}.{note}')
+    if int(op["classic"]) in cc.SELF_CLASSICS:
+        check = ob.get("self_check")
+        if isinstance(check, dict):
+            lines.append(f'<b>Self-check:</b> You named {_e(check["named"])}. Your data shows {_e(check["data"])}.'
+                         if not check.get("match") else
+                         f'<b>Self-check:</b> what you named matches your data: {_e(check["data"])}.')
+        lines.append(_evidence_line(coach.get("self_evidence")))
+    claim, hedged, readback = mets.get("opener_first_claim"), mets.get("opener_hedged"), mets.get("self_readback")
+    if any(v is not None for v in (claim, hedged, readback)):
+        lines.append(f'<span class="ev">Time to first claim {_e(_fmt(claim, "{:.0f} s"))} (target '
+                     f'{cc.FIRST_CLAIM_TARGET:.0f} s or less) · hedged opening {_e("-" if hedged is None else "yes" if hedged else "no")}'
+                     + (f' · self read-back {readback:.0f}% (under {cc.READBACK_FLAG:.0f}%)' if readback is not None
+                        else " · self read-back: no earlier answer to this classic") + "</span>")
+    if lines:
+        parts.append('<div class="fu">' + "<br>".join(lines) + "</div>")
+    ma = ob.get("model_answer") or (coach.get("opener") or {}).get("model_answer") or {}
+    if ma:
+        steps = "".join(f'<li><span class="chip m-headline">{_e(name.capitalize())}</span><span class="speak">'
+                        f'{_e(ma.get(name))}</span></li>' for name in ("headline", "proof", "bridge"))
+        parts.append(f'<section class="card" data-slot="opener" data-seconds="20"><p class="label">A top answer to the '
+                     f'opener: its headline</p><p class="breath">{_e(ma.get("headline"))}</p><p class="label">Headline, '
+                     f'proof, bridge</p><ul class="moves">{steps}</ul>'
+                     '<div class="drill"><button class="say" type="button">Say it back</button>'
+                     '<div class="timer" role="progressbar" aria-label="20 second timer"><i></i></div>'
+                     '<span class="done">✓ Said back</span></div></section>')
+    return "".join(parts)
+
+
+def _questions_for_us_section(s: Dict[str, Any], visible: Dict[str, Any], coach: Dict[str, Any]) -> str:
+    """Friday's close: the kind of question the learner asked, and one good question of each kind."""
+    if not s.get("question_back"):
+        return ""
+    kind = visible.get("question_back_kind")
+    asks = visible.get("questions_for_us") or coach.get("questions_for_us") or {}
+    said = {"their_problem": "Your question was about <b>their problem</b>.",
+            "how_they_decide": "Your question was about <b>how they decide</b>.",
+            "open_objection": "Your question invited <b>the open objection</b>.",
+            "none": "You asked <b>no real question</b>. Take one of these next time."}
+    out = [f'<h2>Questions for us</h2><p class="sub">The interviewer asked “{_e(s["question_back"])}”'
+           + (f' {said[kind]}' if kind in said else "") + "</p>"]
+    if asks:
+        out.append('<div class="fu">' + "<br>".join(
+            f'<b>{_e(cc.QUESTION_BACK_KINDS[k])}:</b> {_e(asks.get(k))}'
+            for k in ("their_problem", "how_they_decide", "open_objection") if asks.get(k)) + "</div>")
+    return "".join(out)
 
 
 def render_scorecard(ctx, s: Dict[str, Any], coach: Dict[str, Any], recent: List[Dict[str, Any]],
@@ -882,10 +1264,20 @@ def render_scorecard(ctx, s: Dict[str, Any], coach: Dict[str, Any], recent: List
     for i, q in enumerate(s.get("follow_ups") or []):
         fus.append(fu_card(f"Follow-up {i + 1} · {SEAT_LABELS.get(q.get('seat'), '')}", q.get("text", ""),
                            answers[i] if i < len(answers) else "pending"))
+    flags = list(flags)
+    readback = mets.get("self_readback")
+    if readback is not None and readback > cc.READBACK_FLAG:
+        flags.append(f"Self read-back {readback:.0f}%: this opener repeats most of your last answer to the same "
+                     "question. Keep your first sentence, then prove it with a different story.")
     flag_html = "".join(f'<div class="flag">{_e(f)}</div>' for f in flags)
+    opener_html = _opener_section(s, visible_coach, coach, mets)
+    close_html = _questions_for_us_section(s, visible_coach, coach)
     what = "Your story" if case.is_story(s) else f"{c.get('company', '')} · to the {(c.get('listener') or {}).get('role', '')}"
     best_for = visible_coach.get("best_for") or coach.get("best_for")
-    best = f'<p class="sub"><b>Best for:</b> {_e(best_for)}</p>' if best_for else ""
+    probes = [p for p in visible_coach.get("probes") or coach.get("probes") or [] if p in cc.COVERAGE_CLASSICS]
+    answers = (f' · <b>answers the classics:</b> {_e(", ".join(cc.label(p) for p in probes))}'
+               f' (keep it with fde-coach case promote {_e(s["date"])})' if probes else "")
+    best = f'<p class="sub"><b>Best for:</b> {_e(best_for)}{answers}</p>' if best_for else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Case scorecard · Day {_e(s.get('day_number'))}</title><style>{CSS}{EXTRA_CSS}</style></head>
@@ -897,12 +1289,14 @@ def render_scorecard(ctx, s: Dict[str, Any], coach: Dict[str, Any], recent: List
 {move_html}
 <table class="grid"><tr><th>Dimension</th><th>You</th><th>Coach</th><th>Gap</th><th>Evidence and how to move it up</th></tr>
 {''.join(rows)}</table>
+{opener_html}
 {redo}
 {metrics_html}
 <h2>What winning the room sounds like</h2>
 {model}
 <h2>The follow-ups, answered headline first</h2>
 {''.join(fus)}
+{close_html}
 {best}
 <footer>Your scores were saved blind, before the coach's. Rubric: references/case_rubric.md. A model answer is one good way to
 say it, not the only one: keep your words, borrow the shape.</footer>

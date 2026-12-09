@@ -90,6 +90,12 @@ def build_redo(hist: History, cfg: Dict[str, Any], date: dt.date) -> Tuple[Dict[
         "spare_follow_ups": [], "brief": original.get("brief", ""), "program_week": case.program_week(hist, date),
         "carry_fix": case.last_fix(hist, date), "focus": case.week_focus(hist, date),
     }
+    for key in ("story_classic", "question_back"):        # a Friday story keeps its framing and its close
+        if original.get(key):
+            content[key] = original[key]
+    if isinstance((original.get("opener") or {}).get("classic"), int):
+        from .case_classics import redo_opener
+        content["opener"] = redo_opener(hist, original["opener"], date, phase, cfg)
     avg = sum(scores_of(original).values()) / len(scores_of(original))
     return content, [f"redo of {original['date']} (average {avg:.1f}), three new follow-ups"]
 
@@ -448,7 +454,8 @@ def review(ctx, date: Optional[dt.date] = None, focus: str = "", move_phase: boo
     readiness_rows = "".join(
         f"<tr><td>{_e(outcome)}</td><td class='num'>{_e(row['count'])}</td>"
         f"<td class='num'>{_e(case_growth._value(row['drill_average'], 'score'))}</td>"
-        f"<td class='num'>{_e(row['sample_size'])}</td></tr>"
+        f"<td class='num'>{_e(row['sample_size'])}</td>"
+        f"<td class='num'>{_e(case_growth._value(row.get('opener_average'), 'score'))}</td></tr>"
         for outcome, row in growth["readiness"]["outcomes"].items()
     )
     last_human = max((h.get("at", "") for s in hist.sessions.values() for h in s.get("human_scores") or []), default="")
@@ -478,7 +485,8 @@ def review(ctx, date: Optional[dt.date] = None, focus: str = "", move_phase: boo
 <h2>Scoreboard and interview readiness</h2>
 <table class="grid"><tr><th>Metric</th><th>Value</th><th>Target</th><th>Trend</th></tr>{scoreboard_rows}</table>
 <h3>Real interview outcomes</h3>
-<table class="grid"><tr><th>Outcome</th><th>Loops</th><th>Prior 14-day drill average</th><th>With drill data</th></tr>{readiness_rows}</table>
+<table class="grid"><tr><th>Outcome</th><th>Loops</th><th>Prior 14-day drill average</th><th>With drill data</th><th>Prior 14-day opener average</th></tr>{readiness_rows}</table>
+{case_growth.classics_html(growth)}
 <h2>Your scores minus the coach's</h2><table class="grid"><tr><th>Dimension</th><th>This week</th><th>Eight weeks</th></tr>{gap_rows}</table>
 <h2>Calibration</h2>{drift_html}<table class="grid"><tr><th>Agreement</th><th>Scores</th><th>Exact</th><th>Within 1</th></tr>{agree_rows}</table>{human_due}
 <h2>The phase gate</h2><p class="sub">Phase {_e(g['phase'])} {_e(g['name'])}, week {_e(g['weeks_in_phase'] + 1)} (moves up when the gate is met and {_e(g['min_weeks'])} weeks have passed).</p>
@@ -497,7 +505,8 @@ def review(ctx, date: Optional[dt.date] = None, focus: str = "", move_phase: boo
 # --------------------------------------------------------------------------- the story library
 
 def library_path(paths) -> Path:
-    return paths.case / "library.json"
+    from .case_classics import library_path as path
+    return path(paths)
 
 
 def promote(ctx, date: dt.date) -> Dict[str, Any]:
@@ -515,6 +524,7 @@ def promote(ctx, date: dt.date) -> Dict[str, Any]:
              "brief": c.get("situation"), "listener": (c.get("listener") or {}).get("role"),
              "scores": scores_of(s), "fix": s.get("fix") or coach.get("fix", ""),
              "model_answer": coach.get("model_answer"), "best_for": coach.get("best_for", ""),
+             "probes": [p for p in coach.get("probes") or [] if isinstance(p, int)],   # the classics it answers
              "video": s.get("video_path"), "youtube": (s.get("youtube") or {}).get("url", ""),
              "promoted_at": now().isoformat(timespec="seconds")}
     path = library_path(ctx.paths)

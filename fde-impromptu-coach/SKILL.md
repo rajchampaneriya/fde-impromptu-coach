@@ -117,7 +117,8 @@ full intent map.
 | "Upgrade my data" after an update | `fde-coach migrate` (install.sh runs it too; safe to repeat; backs up to `state.backup-*`) |
 | "TED talk practice", "this weekend's talk", "weekend practice" | Use the **stage** skill: `fde-coach stage prep` (study page with TED's player), then `fde-coach stage session --detach` (three takes on camera, ~10 min) |
 | "Weekend streak / which talks are coming" | `fde-coach stage status` / `fde-coach stage talks` |
-| "Case practice", "mock case", "system design story", "today's case" | Use the **case** skill: `fde-coach case prep` (the case card), then `fde-coach case session --detach` (story, three follow-ups, question back, ~10 min) |
+| "Case practice", "mock case", "system design story", "today's case" | Use the **case** skill: `fde-coach case prep` (the case card), then `fde-coach case session --detach` (an interview classic first from Monday to Thursday, then the story, three follow-ups, question back, ~11 min) |
+| "Interview classics", "practise tell me about yourself", "story coverage" | Use the **case** skill: `fde-coach case generate --classic 1` (the classic's number; the case stays), `fde-coach case growth --json` (opener measures, story coverage, self-evidence) |
 | "Case blind spots", "growth report", "what should I work on?" | Use the **case** skill: `fde-coach case growth --json` (`--open` writes and opens the report page) |
 | "I advanced after a real interview" | Use the **case** skill: ask for the date if needed, then `fde-coach case real <YYYY-MM-DD> --outcome advanced` |
 | "I was declined after a real interview" | Use the **case** skill: ask for the date if needed, then `fde-coach case real <YYYY-MM-DD> --outcome declined` |

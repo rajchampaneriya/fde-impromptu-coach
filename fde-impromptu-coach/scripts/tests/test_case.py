@@ -93,6 +93,16 @@ def script() -> list:
 
 
 class CaseHome(Home):
+    def __init__(self, claude: bool = True, opener: bool = False):
+        super().__init__(claude=claude)
+        if not opener:
+            # These scenarios pin the timeline from before the interview classics layer: the opener slide
+            # (on by default, Monday to Thursday) has its own feature, case_classics.feature.
+            path = self.dir / "home" / "config.json"
+            cfg = json.loads(path.read_text()) if path.exists() else {}
+            cfg.setdefault("case", {}).setdefault("opener", {})["enabled"] = False
+            path.write_text(json.dumps(cfg, indent=2))
+
     def state(self) -> dict:
         path = self.dir / "home" / "state" / "case.json"
         return json.loads(path.read_text()) if path.exists() else {"sessions": {}}

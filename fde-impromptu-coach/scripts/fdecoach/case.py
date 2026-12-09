@@ -628,7 +628,16 @@ def story_follow_ups(n: int, skip: Sequence[str] = ()) -> List[Dict[str, str]]:
     return out
 
 
-def story_case(brief: str) -> Dict[str, Any]:
+def story_ask(story_classic: Optional[int] = None) -> str:
+    """Friday's ask: the story told as the answer to interview classic 6 or 7 when one frames it."""
+    if not story_classic:
+        return "Tell the story with the spine, for an interviewer."
+    from .case_classics import classic
+    # The question goes last: classic 6 ends in a period, which would otherwise end the sentence mid-way.
+    return f"Tell the story with the spine, as your answer to \"{classic(story_classic)['question']}\""
+
+
+def story_case(brief: str, story_classic: Optional[int] = None) -> Dict[str, Any]:
     return {
         "id": "your-story", "company": "Your story", "company_profile": "One real project of yours, anonymized.",
         "situation": brief,
@@ -636,33 +645,64 @@ def story_case(brief: str) -> Dict[str, Any]:
         "constraint": "Include the number that proved it, and end ready for \u201cwhat would you do differently?\u201d",
         "constraint_kind": "politics",
         "listener": {"role": "Interviewer", "cares": "how you decide, what you own, and what you learned"},
-        "ask": "Tell the story with the spine, for an interviewer.",
+        "ask": story_ask(story_classic),
         "techniques": [],
     }
+
+
+def check_classic(classic: Optional[int], kind: str) -> Optional[int]:
+    """A classic asked for by hand (--classic N): an opener (1, 2, 3, 4, 5, 8, 9) on any day, the Friday
+    framing (6, 7) only on a story day, never 10 (it is the Friday question back)."""
+    if not classic:
+        return None
+    from . import case_classics as cc
+    n = int(classic)
+    if n == cc.CLOSE_CLASSIC:
+        raise RuntimeError("Classic 10 is the Friday question back (\"Do you have any questions for us?\"). "
+                           "Pick an opener: 1, 2, 3, 4, 5, 8 or 9.")
+    if n in cc.STORY_CLASSICS and kind != "story":
+        raise RuntimeError("Classics 6 and 7 are answered by the Friday story. On other days pick an opener: "
+                           "1, 2, 3, 4, 5, 8 or 9.")
+    if n not in cc.OPENER_CLASSICS + cc.STORY_CLASSICS:
+        raise RuntimeError(f"There is no classic {n}: pick 1 to 9.")
+    return n
 
 
 # --------------------------------------------------------------------------- the Practice hooks
 
 def generate_content(hist: History, cfg: Dict[str, Any], paths: Paths, date: dt.date, brief: str = "",
-                     source: Optional[str] = None, exclude: Sequence[str] = (),
+                     source: Optional[str] = None, exclude: Sequence[str] = (), classic: Optional[int] = None,
                      **_: Any) -> Tuple[Dict[str, Any], List[str]]:
+    from . import case_classics as cc
     kind = kind_for(cfg, date)
     notes: List[str] = []
     if kind == "redo":
         from .case_review import build_redo
+        forced = check_classic(classic, "redo")
         try:
-            return build_redo(hist, cfg, date)
+            content, redo_notes = build_redo(hist, cfg, date)
         except RuntimeError as exc:
             notes.append(f"{exc} A new case instead.")
             kind = "new"
+        else:
+            if forced in cc.OPENER_CLASSICS:
+                content["opener"] = cc.make_opener(hist, cfg, date, int(content["phase"]), forced,
+                                                   cc.target_for(cfg, content.get("brief", ""),
+                                                                 content.get("target_role", "")))
+            return content, redo_notes
+    classic = check_classic(classic, kind)
     phase = current_phase(hist)
     domain, role = "", ""
+    framing: Dict[str, Any] = {}
     if kind == "story":
         n = len(_sessions_before(hist, date, "story"))
-        the_case = story_case(story_brief(hist, cfg, date))
+        story_classic = classic if classic in cc.STORY_CLASSICS else cc.story_classic_for(paths, hist, date)
+        the_case = story_case(story_brief(hist, cfg, date), story_classic)
         follow, spare = story_follow_ups(n), story_follow_ups(n + 1)
         label = "story"
-        notes.append("Friday: your story" + (" (from case.stories)" if (cfg.get("case") or {}).get("stories") else ""))
+        framing = {"story_classic": story_classic, "question_back": cc.QUESTION_BACK_INTERVIEW}
+        notes.append("Friday: your story" + (" (from case.stories)" if (cfg.get("case") or {}).get("stories") else "")
+                     + f", told as the answer to \"{cc.classic(story_classic)['question']}\"")
     else:
         domain, role = domain_for(hist, cfg, date)
         src = source or str((cfg.get("case") or {}).get("source", "auto"))
@@ -699,6 +739,11 @@ def generate_content(hist: History, cfg: Dict[str, Any], paths: Paths, date: dt.
         "case": public, "case_id": the_case.get("id", ""), "follow_ups": follow, "spare_follow_ups": spare, "brief": brief.strip()[:500],
         "program_week": program_week(hist, date), "carry_fix": last_fix(hist, date), "focus": week_focus(hist, date),
     }
+    content.update(framing)
+    if classic in cc.OPENER_CLASSICS or (classic is None and cc.is_opener_day(cfg, date, kind)):
+        content["opener"] = cc.make_opener(hist, cfg, date, phase, classic if classic in cc.OPENER_CLASSICS else None,
+                                           cc.target_for(cfg, brief, role))
+        notes.append("An interview classic opens the case (hidden until its slide)")
     return content, notes
 
 

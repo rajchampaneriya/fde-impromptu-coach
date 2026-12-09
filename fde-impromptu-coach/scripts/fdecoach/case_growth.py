@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import case
+from . import case_classics as cc
 from .case import DIM_KEYS, DIMENSIONS, SEATS
-from .case_score import MOVE_KEYS, MOVES, self_done
-from .state import file_lock, now, today
+from .case_score import MOVE_KEYS, MOVES, coach_path, self_done
+from .state import _read_json, file_lock, now, today
 
 DIM_LABELS = dict(DIMENSIONS)
 SEAT_KEYS = tuple(key for key, _ in SEATS)
@@ -383,7 +384,7 @@ def _scoreboard(non_redo: List[Dict[str, Any]], sessions: List[Dict[str, Any]], 
 
 
 def _readiness(interviews: List[Dict[str, Any]], all_sessions: List[Dict[str, Any]], as_of: dt.date) -> Dict[str, Any]:
-    results = {outcome: {"count": 0, "averages": []} for outcome in REAL_OUTCOMES}
+    results = {outcome: {"count": 0, "averages": [], "openers": []} for outcome in REAL_OUTCOMES}
     session_dates = [(dt.date.fromisoformat(session["date"]), session) for session in all_sessions]
     for item in interviews:
         if not isinstance(item, dict) or item.get("outcome") not in REAL_OUTCOMES:
@@ -399,16 +400,137 @@ def _readiness(interviews: List[Dict[str, Any]], all_sessions: List[Dict[str, An
         average = _mean([_mean(list(_coach_scores(session).values())) for session in prior])
         if average is not None:
             result["averages"].append(average)
+        openers = _mean([cc.rating(session) for day, session in session_dates
+                         if start <= day < interview_date and (session.get("opener") or {}).get("classic")])
+        if openers is not None:
+            result["openers"].append(openers)
     return {
         "outcomes": {
             outcome: {
                 "count": result["count"],
                 "sample_size": len(result["averages"]),
                 "drill_average": _rounded(_mean(result["averages"])),
+                "opener_average": _rounded(_mean(result["openers"])),
             }
             for outcome, result in results.items()
         }
     }
+
+
+# --------------------------------------------------------------------------- the interview classics
+
+def _latest_quote(ctx, sessions: List[Dict[str, Any]], dimension: str) -> Tuple[str, str, str]:
+    """The newest coach evidence quote for a dimension, from a blind-cleared session's coach file."""
+    for session in reversed(sessions):
+        if not _coach_scores(session):
+            continue
+        coach = _read_json(coach_path(ctx.paths, dt.date.fromisoformat(session["date"])), {})
+        item = (coach.get("scores") or {}).get(dimension) or {}
+        if item.get("quote"):
+            return str(item["quote"]), str(item.get("at") or ""), str(session["date"])
+    return "", "", ""
+
+
+def _self_evidence(ctx, quadrants: Dict[str, Dict[str, Any]], areas: List[Dict[str, Any]],
+                   scoreboard: List[Dict[str, Any]], delivery: Dict[str, Dict[str, Any]],
+                   non_redo: List[Dict[str, Any]], sessions: List[Dict[str, Any]], calibration: Dict[str, Any],
+                   phase_bar: float) -> Dict[str, Any]:
+    """Three facts the learner can say in an interview, all from blind-cleared data: a strength with proof,
+    an honest weakness with its trend, and how they hold up under questions."""
+    from .case_review import FOCUS
+    recent = non_redo[-10:]
+    pressure = {
+        "thinking_time": delivery["thinking_time"]["value"], "thinking_trend": delivery["thinking_time"]["trend"],
+        "freezes": sum(int(((s.get("analysis") or {}).get("metrics") or {}).get("freezes") or 0) for s in recent),
+        "freezes_trend": _trend(non_redo, "freezes", "count"), "sessions": len(recent),
+        "pressure_filler_delta": delivery["pressure_filler_delta"]["value"],
+    }
+    paired = int(calibration["paired_sessions"])
+    out: Dict[str, Any] = {"ready": paired >= 4, "paired": paired, "strength": None, "weakness": None,
+                           "pressure": pressure}
+    if not out["ready"]:
+        return out
+    trends = {row["key"]: row["trend"] for row in scoreboard}
+    strengths = [k for k in DIM_KEYS if quadrants[k]["quadrant"] in ("known_strength", "hidden_strength")]
+    if strengths:
+        key = max(strengths, key=lambda k: (quadrants[k]["coach_average"] or 0.0, -DIM_KEYS.index(k)))
+        quote, at, date = _latest_quote(ctx, sessions, key)
+        out["strength"] = {"dimension": key, "label": DIM_LABELS[key], "quadrant": quadrants[key]["quadrant"],
+                           "coach_average": quadrants[key]["coach_average"], "quote": quote, "at": at, "date": date}
+    if areas:
+        area, watch = areas[0], areas[0]["watch_metric"]
+        out["weakness"] = {"dimension": area["dimension"], "label": area["dimension_label"], "drill": area["drill"],
+                           "watch_label": watch["label"], "watch_value": _value(watch["value"], watch["unit"]),
+                           "trend": trends.get(watch["key"]) or trends.get(area["dimension"], "steady")}
+    else:
+        weak = [k for k in DIM_KEYS if quadrants[k]["quadrant"] == "known_weakness"]
+        if weak:
+            key = min(weak, key=lambda k: (quadrants[k]["coach_average"] or 5.0, DIM_KEYS.index(k)))
+            out["weakness"] = {"dimension": key, "label": DIM_LABELS[key], "drill": FOCUS[key],
+                               "watch_label": DIM_LABELS[key],
+                               "watch_value": _value(quadrants[key]["coach_average"], "score"),
+                               "trend": trends.get(key, "steady")}
+    return out
+
+
+def _measure(key: str, label: str, value: str, target: str, met: Optional[bool], samples: int) -> Dict[str, Any]:
+    return {"key": key, "label": label, "value": value, "target": target, "met": met, "samples": samples}
+
+
+def _openers(all_sessions: List[Dict[str, Any]], coverage: List[Dict[str, Any]], date: dt.date) -> Dict[str, Any]:
+    """The opener rotation (when each classic comes back) and the measures that say the classics are landing."""
+    done = [s for s in all_sessions if (s.get("opener") or {}).get("classic")]
+    rotation = []
+    for c in cc.OPENER_CLASSICS:
+        rows = [s for s in done if s["opener"]["classic"] == c]
+        last = rows[-1] if rows else None
+        rotation.append({"classic": c, "label": cc.label(c), "question": cc.classic(c)["question"],
+                         "times_asked": len(rows), "last_asked": last["date"] if last else None,
+                         "rating": cc.rating(last) if last else None,
+                         "next_drill": cc.next_drill(dt.date.fromisoformat(last["date"]), last).isoformat() if last else None})
+
+    def opener_coach(s: Dict[str, Any]) -> Dict[str, Any]:
+        return ((s.get("coach") or {}).get("opener") or {}) if self_done(s) else {}
+
+    claims = [m for m in (((s.get("analysis") or {}).get("metrics") or {}).get("opener_first_claim") for s in done)
+              if m is not None][-5:]
+    claim_hits = sum(1 for m in claims if m <= cc.FIRST_CLAIM_TARGET)
+    traps = [v for v in (opener_coach(s).get("trap_avoided") for s in done) if v is not None][-10:]
+    pairs = [(rating, opener_coach(s).get("score")) for s in done
+             for rating in [(s.get("opener_self") or {}).get("score")]
+             if isinstance(rating, int) and isinstance(opener_coach(s).get("score"), int)][-6:]
+    gap = _mean([abs(a - b) for a, b in pairs])
+    selves = [v for v in ((opener_coach(s).get("moves") or {}).get(cc.SELF_MOVE) for s in done
+                          if s["opener"]["classic"] in cc.SELF_CLASSICS) if v is not None][-5:]
+    agrees = [v for v in (opener_coach(s).get("positioning_agrees") for s in done
+                          if s["opener"]["classic"] in cc.POSITIONING_CLASSICS) if v is not None][-5:]
+    readbacks = [m for m in (((s.get("analysis") or {}).get("metrics") or {}).get("self_readback") for s in done)
+                 if m is not None][-5:]
+    readback = _mean(readbacks)
+    covered = sum(1 for row in coverage if row["story"] and (row["story"].get("average") or 0) >= cc.STRONG_STORY)
+    measures = [
+        _measure("first_claim", "Time to first claim", f"{claim_hits} of the last {len(claims)}",
+                 f"{cc.FIRST_CLAIM_TARGET:.0f} s or less in 4 of 5", len(claims) == 5 and claim_hits >= 4 if claims else None,
+                 len(claims)),
+        _measure("trap_avoided", "Trap avoided",
+                 f"{100.0 * sum(traps) / len(traps):.0f}%" if traps else "-", "80% or more of the last 10",
+                 (100.0 * sum(traps) / len(traps) >= 80.0) if traps else None, len(traps)),
+        _measure("opener_calibration", "Opener calibration (your score minus the coach's)",
+                 f"{gap:.2f}" if gap is not None else "-", "0.75 or less over the last 6",
+                 (gap <= 0.75) if gap is not None else None, len(pairs)),
+        _measure("calibrated_self", "Calibrated self (classics 2 and 9)", f"{sum(selves)} of the last {len(selves)}",
+                 "4 of the last 5", (len(selves) == 5 and sum(selves) >= 4) if selves else None, len(selves)),
+        _measure("positioning_agreement", "Positioning agreement (classics 1, 4, 5, 8)",
+                 f"{sum(agrees)} of the last {len(agrees)}", "4 of the last 5",
+                 (len(agrees) == 5 and sum(agrees) >= 4) if agrees else None, len(agrees)),
+        _measure("self_readback", "Self read-back", f"{readback:.0f}%" if readback is not None else "-",
+                 f"under {cc.READBACK_FLAG:.0f}%", (readback < cc.READBACK_FLAG) if readback is not None else None,
+                 len(readbacks)),
+        _measure("story_coverage", "Story coverage (classics 1, 2, 5, 6, 7, 9)", f"{covered} of {len(coverage)}",
+                 f"{len(coverage)} of {len(coverage)} with a story averaging {cc.STRONG_STORY:.0f} or more",
+                 covered == len(coverage), len(coverage)),
+    ]
+    return {"asked": len(done), "rotation": rotation, "measures": measures}
 
 
 def _lowest_move(dimension: str, moves: Dict[str, Dict[str, Any]], minimum: int,
@@ -568,6 +690,10 @@ def growth_report(ctx, date: Optional[dt.date] = None, weeks: int = 8) -> Dict[s
         ({"key": key, **row} for key, row in moves.items() if row["applicable"] >= 5 and row["rate"] is not None),
         key=lambda row: (row["rate"], MOVE_KEYS.index(row["key"])),
     )[:3]
+    coverage = cc.coverage(ctx.paths)
+    self_evidence = _self_evidence(ctx, quadrants, areas, scoreboard, delivery, non_redo, sessions, calibration,
+                                   phase_bar)
+    openers = _openers(all_sessions, coverage, date)
     return {
         "date": date.isoformat(),
         "weeks": weeks,
@@ -592,6 +718,9 @@ def growth_report(ctx, date: Optional[dt.date] = None, weeks: int = 8) -> Dict[s
         "delivery_metrics": delivery,
         "readiness": readiness,
         "growth_areas": areas,
+        "coverage": coverage,
+        "self_evidence": self_evidence,
+        "openers": openers,
     }
 
 
@@ -647,7 +776,8 @@ def format_growth_report(report: Dict[str, Any]) -> str:
     for outcome in REAL_OUTCOMES:
         row = report["readiness"]["outcomes"][outcome]
         lines.append(f"* {outcome}: {row['count']} loop(s), prior 14-day drill average "
-                     f"{_value(row['drill_average'], 'score')} (n={row['sample_size']})")
+                     f"{_value(row['drill_average'], 'score')} (n={row['sample_size']}), opener average "
+                     f"{_value(row.get('opener_average'), 'score')}")
     if report["context_dips"]:
         lines.append("\nContext dips")
         lines.extend(f"* {row['context']}: {row['dip']:.2f} below average across {row['sessions']} sessions"
@@ -656,7 +786,75 @@ def format_growth_report(report: Dict[str, Any]) -> str:
         lines.append("\nFollow-up seats (counts only)")
         lines.extend(f"* {row['seat']}: {row['overruns']} overrun(s) across {row['sessions']} answers"
                      for row in report["seat_dips"])
+    lines.extend(classics_lines(report))
     return "\n".join(lines)
+
+
+def _story_text(story: Optional[Dict[str, Any]]) -> str:
+    if not story:
+        return "no story yet"
+    average = f", average {story['average']:.1f}" if story.get("average") is not None else ""
+    return f"{story['date']}: {story['best_for'] or 'a promoted story'}{average}"
+
+
+def classics_lines(report: Dict[str, Any]) -> List[str]:
+    """The interview classics as plain text: opener measures, story coverage and the self-evidence."""
+    lines = ["\nInterview classics: openers"]
+    for row in report["openers"]["measures"]:
+        state = "" if row["met"] is None else (", met" if row["met"] else ", not yet")
+        lines.append(f"* {row['label']}: {row['value']} (target {row['target']}{state})")
+    lines.append("\nStory coverage (promoted stories, labels and scores only)")
+    lines.extend(f"* {row['classic']} {row['label']}: {_story_text(row['story'])}" for row in report["coverage"])
+    lines.append("\nSelf-evidence (what your answers to classics 2 and 9 can stand on)")
+    lines.extend(f"* {line}" for line in cc.self_evidence_lines(report["self_evidence"]))
+    return lines
+
+
+def classics_html(report: Dict[str, Any]) -> str:
+    """The interview classics section of the growth page and the Sunday review."""
+    measures = "".join(
+        f"<tr><td>{_e(row['label'])}</td><td class='num'>{_e(row['value'])}</td><td>{_e(row['target'])}</td>"
+        f"<td>{'met' if row['met'] else '-' if row['met'] is None else 'not yet'}</td></tr>"
+        for row in report["openers"]["measures"])
+    rotation = "".join(
+        f"<tr><td>{_e(row['classic'])} · {_e(row['question'])}</td><td class='num'>{_e(row['times_asked'])}</td>"
+        f"<td>{_e(row['last_asked'] or '-')}</td><td class='num'>{_e(row['rating'] if row['rating'] is not None else '-')}</td>"
+        f"<td>{_e(row['next_drill'] or 'next free day')}</td></tr>"
+        for row in report["openers"]["rotation"])
+    coverage = "".join(
+        f"<tr><td>{_e(row['classic'])} · {_e(row['question'])}</td><td>{_e(_story_text(row['story']))}</td>"
+        f"<td class='num'>{_e(row['stories'])}</td></tr>" for row in report["coverage"])
+    ev = report["self_evidence"]
+    cards = []
+    if not ev["ready"]:
+        cards.append(f"<p class='sub'>Self-evidence needs four blind-scored sessions ({_e(ev['paired'])} so far).</p>")
+    else:
+        strength = ev.get("strength")
+        if strength:
+            quote = (f"<p class='q'><b>[{_e(strength['at'])}]</b> “{_e(strength['quote'])}” ({_e(strength['date'])})</p>"
+                     if strength.get("quote") else "")
+            cards.append(f"<div class='fu'><p class='label'>A strength with proof</p><p class='a'>{_e(strength['label'])}, "
+                         f"coach average {_e(_value(strength['coach_average'], 'score'))} "
+                         f"({_e(strength['quadrant'].replace('_', ' '))})</p>{quote}</div>")
+        weakness = ev.get("weakness")
+        if weakness:
+            cards.append(f"<div class='fu'><p class='label'>An honest weakness, with its trend</p><p class='a'>"
+                         f"{_e(weakness['label'])}: {_e(weakness['watch_label'])} = {_e(weakness['watch_value'])}, "
+                         f"trend {_e(weakness['trend'])}</p><p class='q'>What you practise: {_e(weakness['drill'])}</p></div>")
+    pressure = ev["pressure"]
+    cards.append(f"<div class='fu'><p class='label'>Under pressure</p><p class='a'>Thinking time "
+                 f"{_e(_value(pressure['thinking_time'], 's'))} (trend {_e(pressure['thinking_trend'])}), "
+                 f"{_e(pressure['freezes'])} freezes in the last {_e(pressure['sessions'])} sessions "
+                 f"(trend {_e(pressure['freezes_trend'])}), pressure filler delta "
+                 f"{_e(_value(pressure['pressure_filler_delta'], '/min'))}</p></div>")
+    return f"""<h2>Interview classics</h2>
+<p class="sub">The ten questions every loop asks. Openers come back by your ratings; Friday stories prove them.</p>
+<table class="grid"><tr><th>Opener measure</th><th>Value</th><th>Target</th><th>State</th></tr>{measures}</table>
+<table class="grid"><tr><th>Classic</th><th>Times asked</th><th>Last asked</th><th>Last rating</th><th>Comes back</th></tr>{rotation}</table>
+<h3>Story coverage</h3>
+<table class="grid"><tr><th>Classic</th><th>Strongest promoted story</th><th>Stories</th></tr>{coverage}</table>
+<p class="sub">Promote a Friday story to count it: fde-coach case promote YYYY-MM-DD. Briefs stay out of this page.</p>
+<h3>Self-evidence</h3>{''.join(cards)}"""
 
 
 def growth_page_path(paths, date: dt.date) -> Path:
@@ -707,7 +905,8 @@ def write_growth_page(ctx, date: Optional[dt.date] = None, weeks: int = 8) -> Pa
     readiness_rows = "".join(
         f"<tr><td>{_e(outcome)}</td><td class='num'>{_e(row['count'])}</td>"
         f"<td class='num'>{_e(_value(row['drill_average'], 'score'))}</td>"
-        f"<td class='num'>{_e(row['sample_size'])}</td></tr>"
+        f"<td class='num'>{_e(row['sample_size'])}</td>"
+        f"<td class='num'>{_e(_value(row.get('opener_average'), 'score'))}</td></tr>"
         for outcome, row in report["readiness"]["outcomes"].items()
     )
     context_rows = "".join(
@@ -739,12 +938,13 @@ def write_growth_page(ctx, date: Optional[dt.date] = None, weeks: int = 8) -> Pa
 <h2>Delivery, measured not scored</h2>
 <table class="grid"><tr><th>Metric</th><th>Value</th><th>Target</th><th>Trend</th></tr>{delivery_rows}</table>
 <h2>Real interview readiness</h2>
-<table class="grid"><tr><th>Outcome</th><th>Loops</th><th>Prior 14-day drill average</th><th>With drill data</th>
+<table class="grid"><tr><th>Outcome</th><th>Loops</th><th>Prior 14-day drill average</th><th>With drill data</th><th>Prior 14-day opener average</th>
 </tr>{readiness_rows}</table>
 <h2>Contexts and seats</h2>
 <table class="grid"><tr><th>Listener family</th><th>Sessions</th><th>Coach average</th></tr>{context_rows}</table>
 <p class="sub">Follow-up seats show counts only; prompt text and private interview notes are not included.</p>
 <table class="grid"><tr><th>Seat</th><th>Answers</th><th>Overruns</th><th>Mean answer time</th></tr>{seat_rows}</table>
+{classics_html(report)}
 <footer>Older sessions without growth fields count as missing, not misses. Scores appear only after a blind self-score.</footer>
 </main></body></html>"""
     out = growth_page_path(ctx.paths, date)
