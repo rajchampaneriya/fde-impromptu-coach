@@ -90,7 +90,7 @@ def render(session: Dict[str, Any]) -> str:
 {_e(tb['cares'])}.
 {_e(tb['prompt'])}</div>
 <div class="card"><b>Take C · Add the twist.</b> You'll see the twist only on its slide.</div>
-<p>Start with <code>fde-coach stage session</code>, or type <code>/stage</code> in Claude Code.</p>
+<p>Start with <code>fde-coach stage session</code>, or type <code>/stage</code> in GitHub Copilot or Claude Code.</p>
 
 <footer>{_e(credit(talk))}<br>
 This page embeds TED's player and links to ted.com; it copies none of the talk.

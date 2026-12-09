@@ -362,14 +362,28 @@ def cmd_doctor(args) -> int:
         line(True, "Claude Code CLI", f"{claude} {ver}")
     else:
         line(False, "Claude Code CLI", "not found; set claude_path (the built-in bank still works)")
-    from fdecoach.config import claude_skills_dir, missing_claude_skills
-    skills_dir = claude_skills_dir()
-    missing = missing_claude_skills(skills_dir)
-    linker = (skills_dir / "fde-impromptu-coach").resolve() / "link_skills.sh"
-    fix = f"bash {linker}" if linker.is_file() else "run install.sh (or link_skills.sh) from your clone of the repo"
-    line(not missing, "Claude Code skills (/impromptu /pronunciation /legato /stage /case /fde-learn)",
-         f"all linked in {skills_dir}" if not missing
-         else f"not found in {skills_dir}: {', '.join(missing)} - {fix}, then start a new Claude Code session")
+    from fdecoach.config import (
+        claude_skills_dir, copilot_skills_dir,
+        missing_claude_skills, missing_copilot_skills,
+    )
+    c_dir = claude_skills_dir()
+    cp_dir = copilot_skills_dir()
+    c_missing = missing_claude_skills(c_dir)
+    cp_missing = missing_copilot_skills(cp_dir)
+    linker = next(
+        (p for p in (
+            (c_dir / "fde-impromptu-coach").resolve() / "link_skills.sh",
+            (cp_dir / "fde-impromptu-coach").resolve() / "link_skills.sh",
+        ) if p.is_file()),
+        None,
+    )
+    fix = f"bash {linker}" if linker else "run install.sh (or link_skills.sh) from your clone of the repo"
+    line(not c_missing, "Claude Code skills (/impromptu /pronunciation /legato /stage /case /fde-learn)",
+         f"all linked in {c_dir}" if not c_missing
+         else f"not found in {c_dir}: {', '.join(c_missing)} - {fix}, then start a new Claude Code session")
+    line(not cp_missing, "GitHub Copilot skills (/impromptu /pronunciation /legato /stage /case /fde-learn)",
+         f"all linked in {cp_dir}" if not cp_missing
+         else f"not found in {cp_dir}: {', '.join(cp_missing)} - {fix}, then reload the window or start a new session")
     line(macos.is_macos() or macos.dry_run(), "macOS", os.uname().sysname)
     line(macos.app_exists(cfg.get("presentation_app", "Microsoft PowerPoint")), "Microsoft PowerPoint installed")
     line(macos.app_exists("QuickTime Player"), "QuickTime Player installed")

@@ -40,6 +40,8 @@ class Home:
             "FDE_COACH_DRYRUN": "1",
             "FDE_COACH_AGENTS_DIR": str(self.dir / "agents"),
             "FDE_COACH_RECORDINGS": str(self.dir / "movies"),
+            "CLAUDE_SKILLS_DIR": str(self.dir / "claude-skills"),
+            "COPILOT_SKILLS_DIR": str(self.dir / "copilot-skills"),
             "FDE_COACH_SKIP_NETWORK_WAIT": "1",
             "FDE_COACH_NO_CLAUDE_DISCOVERY": "1",
             "FDE_COACH_NO_TOOL_DISCOVERY": "1",   # never a real transcriber either

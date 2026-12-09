@@ -1,6 +1,6 @@
 # FDE Impromptu Coach
 
-A Claude skill that trains you to speak clearly, on camera, without a script. Five minutes every morning. Forever.
+An Agent Skill set for GitHub Copilot and Claude Code that trains you to speak clearly, on camera, without a script. Five minutes every morning. Forever.
 
 Plus two short voice drills that read **real passages by human writers from free, public-domain books** (never AI-written text): **pronunciation** with the pen method, and **legato**, smooth connected speech.
 
@@ -20,13 +20,13 @@ This skill removes the discipline tax. It builds the deck, runs the timer, recor
 
 ## How to Use It
 
-1. **Install** — clone this repo outside `~/.claude/skills` (e.g. `~/Code/fde-impromptu-coach`), then run
-   `bash fde-impromptu-coach/install.sh`. It links every skill into `~/.claude/skills`, so the slash commands below work
-   in any Claude Code session
+1. **Install** — clone this repo outside `~/.copilot/skills` and `~/.claude/skills` (e.g. `~/Code/fde-impromptu-coach`),
+   then run `bash fde-impromptu-coach/install.sh`. It links every skill into `~/.copilot/skills` and `~/.claude/skills`, so
+   the slash commands below work in any GitHub Copilot or Claude Code session
 2. **Every morning at 05:30** — a deck with 5 surprise questions opens itself
 3. **Click Start** — QuickTime records you; each question gets 60 seconds; everything stops and saves automatically
 4. **Your video uploads privately** to YouTube, with chapter marks
-5. **Talk to Claude any time** — "start my practice", "what's my streak?", "make today harder", or type a slash command:
+5. **Talk to GitHub Copilot or Claude Code any time** — "start my practice", "what's my streak?", "make today harder", or type a slash command:
 
 | Command | Practice |
 |---|---|
@@ -39,7 +39,7 @@ This skill removes the discipline tax. It builds the deck, runs the timer, recor
 | `/fde-impromptu-coach` | set-up, settings, Google, the passage library, troubleshooting |
 
 A command missing? `fde-coach doctor` checks the skills, and `bash fde-impromptu-coach/link_skills.sh` links them.
-[`AGENTS.md`](AGENTS.md) maps what you say to the skill and command, for Claude Code and other coding agents.
+[`AGENTS.md`](AGENTS.md) maps what you say to the skill and command, for GitHub Copilot, Claude Code and other coding agents.
 
 Then, if you want, keep going:
 

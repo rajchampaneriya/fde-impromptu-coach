@@ -656,7 +656,7 @@ def write_today(cfg: Dict[str, Any], progress: Dict[str, Any], note: str = "") -
                     f"**Ship by {_fmt(deadline)}**{label} · folder: [{t['folder']}](../{t['folder']}/README.md)\n\n"
                     + task_markdown(t, int(cur.get("attempt", 1))) +
                     f"\n\n### Ship it\n```\n{ship_command(t, cfg)}\n```\n"
-                    f"or tell Claude Code: *ship today's topic*. {partial}")
+                    f"or tell GitHub Copilot or Claude Code: *ship today's topic*. {partial}")
     path.write_text(body + "\n", encoding="utf-8")
     return path
 

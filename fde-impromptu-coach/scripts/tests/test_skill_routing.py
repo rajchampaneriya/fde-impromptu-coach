@@ -311,6 +311,49 @@ class SkillRoutingFeature(unittest.TestCase):
         self.assertIn("blind spot", text.lower())
         self.assertIn("real interview", text.lower())
 
+    def test_the_installer_and_the_doctor_also_cover_github_copilot_personal_skills(self):
+        # Given empty Claude Code and GitHub Copilot skills folders under HOME
+        fake_home = self.tmp / "fake-home"
+        fake_home.mkdir()
+        claude_dir = fake_home / ".claude" / "skills"
+        copilot_dir = fake_home / ".copilot" / "skills"
+        default_env = {k: v for k, v in os.environ.items()
+                       if k not in ("CLAUDE_SKILLS_DIR", "COPILOT_SKILLS_DIR")}
+        default_env["HOME"] = str(fake_home)
+        # When link_skills.sh runs across both folders with default personal locations
+        first = subprocess.run(["/bin/bash", str(LINKER)], env=default_env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        # Then every skill is linked in both folders and --check reports both as linked
+        want = {n: str((REPO / FOLDERS[n]).resolve()) for n in CLAUDE_SKILLS}
+        self.assertEqual(links(claude_dir), want)
+        self.assertEqual(links(copilot_dir), want)
+        check = subprocess.run(["/bin/bash", str(LINKER), "--check"], env=default_env, capture_output=True, text=True,
+                               timeout=60)
+        self.assertEqual(check.returncode, 0, check.stdout)
+        self.assertEqual(check.stdout.count("[ok]"), 2 * len(CLAUDE_SKILLS))
+        # And when a skill is missing from the GitHub Copilot skills folder, fde-coach doctor reports it
+        (copilot_dir / "case").unlink()
+        home = Home()
+        try:
+            proc = home.run("doctor", now="2026-09-01T09:10:00", check=False,
+                            extra={"CLAUDE_SKILLS_DIR": str(claude_dir),
+                                   "COPILOT_SKILLS_DIR": str(copilot_dir)})
+        finally:
+            shutil.rmtree(home.dir, ignore_errors=True)
+        claude_line = next(l for l in proc.stdout.splitlines() if "Claude Code skills" in l)
+        copilot_line = next(l for l in proc.stdout.splitlines() if "GitHub Copilot skills" in l)
+        self.assertTrue(claude_line.startswith("[ok]"), claude_line)
+        self.assertTrue(copilot_line.startswith("[!!]"), copilot_line)
+        self.assertIn(": case -", copilot_line)
+        self.assertIn(f"bash {LINKER.resolve()}", copilot_line)
+        self.assertNotEqual(proc.returncode, 0)
+        # And link_skills.sh --remove cleans up this clone's links from both folders
+        rem = subprocess.run(["/bin/bash", str(LINKER), "--remove"], env=default_env, capture_output=True, text=True,
+                             timeout=60)
+        self.assertEqual(rem.returncode, 0, rem.stdout)
+        self.assertEqual(links(claude_dir), {})
+        self.assertEqual(links(copilot_dir), {})
+
     def test_every_scenario_has_one_test_and_back(self):
         wanted = {scenario_test_name(s) for s in scenarios()} | {"test_every_scenario_has_one_test_and_back"}
         have = {n for n in dir(self) if n.startswith("test_")}

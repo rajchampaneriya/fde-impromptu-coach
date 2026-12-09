@@ -139,7 +139,7 @@ def build_event(date: dt.date, cfg: Dict[str, Any], streak: int) -> Dict[str, An
     description = (
         "You haven't recorded today's 5-minute FDE impromptu practice yet.\n\n"
         "On your Mac: double-click 'Start Practice' in the FDE-Impromptu folder in your home folder, "
-        "or tell Claude Code: start my FDE practice.\n\n"
+        "or tell GitHub Copilot or Claude Code: start my FDE practice.\n\n"
         f"{streak_line}\n\n"
         "This event only exists while the day is unrecorded: recording deletes it automatically, "
         "so its alerts reach you only when you miss the practice.\n"

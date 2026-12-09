@@ -13,13 +13,15 @@ tailored closing question on the Session Complete slide. Audio only,
 about 5 minutes; it stops and saves by itself. The text is a verbatim paragraph from a free public-domain book.
 The umbrella skill `fde-impromptu-coach` covers set-up, settings, the passage library and troubleshooting.
 
-Run the CLI as `~/FDE-Impromptu/bin/fde-coach` (written `fde-coach` below). If that file does not exist, the
-coach is not installed: point the user to *Install* in the `fde-impromptu-coach` skill and stop.
+Run the CLI as `~/FDE-Impromptu/bin/fde-coach`, written `fde-coach` below. Reference and asset paths written as
+`fde-impromptu-coach/...` in a repo clone also live at `~/FDE-Impromptu/src/...` after installation, so this skill works
+from any workspace. If `~/FDE-Impromptu/bin/fde-coach` does not exist, the coach is not installed: point the user to
+*Install* in the `fde-impromptu-coach` skill and stop.
 
 ## What to run
 
-Slash arguments: `$ARGUMENTS`. When they are empty, or Claude picked this skill from the conversation, use the
-user's own words. Take the first row that fits.
+Arguments come from the words after the slash command, or `$ARGUMENTS` when expanded. When they are empty, or the agent
+loaded this skill from the conversation, use the user's own words. Take the first row that fits.
 
 | Arguments or words | Run | Tell the user |
 |---|---|---|

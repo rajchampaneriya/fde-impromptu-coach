@@ -1,7 +1,7 @@
 ---
 name: fde-impromptu-coach
 description: FDE Impromptu Coach for macOS, the umbrella skill for three daily speaking practices - impromptu (05:30, five surprise on-camera questions with exec slots and an exec answer key), pronunciation (05:45, pen method) and legato (06:00, connected speech), both reading verbatim public-domain passages, never AI-written text, plus a weekly Weekend Stage (a famous TED talk, three takes on camera) and a weekday Case Drill (a case story on camera, then follow-ups). Each keeps a streak guarded by reminders and calendar alerts. Use for installing, configuring, scheduling or troubleshooting the routine; streaks, missed practice, reminders, calendar alerts and YouTube uploads; the passage library and adding a book; exec mode and answer key settings; making practice harder or easier; or any FDE communication or speaking-practice request, even if the user does not name the skill. The impromptu, pronunciation, legato, stage and case skills are shorter entry points to one practice each; fde-learn is the learning track.
-compatibility: macOS 12+ with Microsoft PowerPoint, QuickTime Player, Python 3.9+ and Claude Code. YouTube upload needs a Google Cloud OAuth desktop client.
+compatibility: macOS 12+ with Microsoft PowerPoint, QuickTime Player, Python 3.9+, GitHub Copilot or Claude Code, and optional Claude Code CLI for fresh question generation. YouTube upload needs a Google Cloud OAuth desktop client.
 ---
 
 # FDE Impromptu Coach
@@ -30,14 +30,14 @@ Everything is driven by one CLI. After installation it is at
 Below, `fde-coach` means that path. If it does not exist, the skill is not
 installed yet: see **Install** below.
 
-**One skill per practice.** The repo ships seven skills, all linked into
-`~/.claude/skills/` by the installer: this umbrella skill, `impromptu`,
+**One skill per practice.** The repo ships seven skills, all linked into both
+`~/.copilot/skills/` and `~/.claude/skills/` by the installer: this umbrella skill, `impromptu`,
 `pronunciation`, `legato`, `stage`, `case` (short entry points for one practice each; the
 user can type `/impromptu`, `/pronunciation`, `/legato`, `/stage`, `/case`, optionally with
 `growth`, `real`, `status`, `history` and so on) and `fde-learn` (`/fde-learn`). Starting or checking one
 practice belongs to its own skill; everything else (install, settings, Google,
 the library, troubleshooting) stays here. `AGENTS.md` at the repo root has the
-full intent map.
+full intent map for GitHub Copilot and Claude Code.
 
 ## Ground rules (follow every time)
 
@@ -133,7 +133,7 @@ full intent map.
 | "Connect Google Calendar", "alert me if I miss" | README.md → *Google setup* (enable Google Calendar API), then `fde-coach calendar-auth` |
 | "Change / stop the calendar alerts" | `fde-coach config --set 'google_calendar.popup_times=[…]'` or `google_calendar.enabled=false`, then `fde-coach calendar-sync` |
 | "Something's broken" | `fde-coach doctor`, then `references/troubleshooting.md` |
-| "/legato (or /impromptu, /pronunciation, /fde-learn) does nothing", "Claude doesn't know my practices" | `fde-coach doctor` (line *Claude Code skills*), then `bash <clone>/fde-impromptu-coach/link_skills.sh` and a new Claude Code session |
+| "/legato (or /impromptu, /pronunciation, /fde-learn) does nothing", "Copilot or Claude doesn't know my practices" | `fde-coach doctor` (lines *GitHub Copilot skills* and *Claude Code skills*), then `bash <clone>/fde-impromptu-coach/link_skills.sh` and reload the window or start a new session |
 | "Today's learning topic", "ship today's topic", learning streak | Use the **fde-learn** skill (`fde-coach learn …`) |
 | "Tell the coach about me" | `fde-coach config --set 'learner_context=…'` (background, target companies, weak spots; used for every future set) |
 
@@ -253,7 +253,7 @@ lead or an interviewer. Rubric and design: `references/ennico_design.md`.
    Google Calendar missed-practice events exist for today and the next two days,
    and asks **Start now / Snooze / Later**.
 2. **Start** (dialog button, double-click `~/FDE-Impromptu/Start Practice.command`,
-   or ask Claude): QuickTime starts a camera recording, the slide show starts,
+   or ask GitHub Copilot or Claude Code): QuickTime starts a camera recording, the slide show starts,
    each slide's bar runs and auto-advances (60 s; exec slides 25 s, then the
    reply slide), the recording stops and is
    saved to `~/Movies/FDE-Impromptu/`, the streak updates, the Reminders item is
@@ -275,8 +275,8 @@ lead or an interviewer. Rubric and design: `references/ennico_design.md`.
 
 ## Install
 
-From a clone of the whole repo, outside `~/.claude/skills` and outside
-Documents/Desktop/Downloads (macOS blocks background jobs there):
+From a clone of the whole repo, outside `~/.copilot/skills`, `~/.claude/skills`
+and Documents/Desktop/Downloads (macOS blocks background jobs there):
 
 ```bash
 git clone https://github.com/rajchampaneriya/fde-impromptu-coach ~/Code/fde-impromptu-coach
@@ -285,9 +285,9 @@ bash ~/Code/fde-impromptu-coach/fde-impromptu-coach/install.sh
 
 It creates a Python virtual environment in `~/FDE-Impromptu/venv`, installs
 `requirements.txt`, writes the launcher, installs the launchd agents, links all
-six skills into `~/.claude/skills/` (`link_skills.sh`: Claude Code finds a skill
-only at `~/.claude/skills/<name>/SKILL.md`, so a clone *inside* that folder is
-invisible to it) and triggers every macOS permission prompt (Automation for
+seven skills into `~/.copilot/skills/` and `~/.claude/skills/` (`link_skills.sh`:
+both agents look only at `<skills-dir>/<name>/SKILL.md`, so a clone *inside*
+either folder is invisible to them) and triggers every macOS permission prompt (Automation for
 QuickTime, PowerPoint and Reminders; camera and microphone for QuickTime;
 notifications). Tell the user to click **OK / Allow** on each. Then `fde-coach doctor` should be all `[ok]`
 except YouTube until it is connected. README.md has the full guide, including
@@ -297,7 +297,7 @@ YouTube setup and an optional `pmset` wake schedule.
 
 - `../AGENTS.md` — intent map for every skill and the repo's working rules (`../CLAUDE.md` imports it)
 - `../skills/{impromptu,pronunciation,legato,stage,case}/SKILL.md` — one-practice entry points; `link_skills.sh` links
-  them, this skill and `fde-learn` into `~/.claude/skills` (`--check`, `--remove`)
+  them, this skill and `fde-learn` into `~/.copilot/skills` and `~/.claude/skills` (`--check`, `--remove`)
 - `scripts/fde_coach.py` — CLI (`--help` lists all commands)
 - `scripts/fdecoach/` — modules: `app` (flows), `questions` (plan, listeners, exec mode), `deck`
   (incl. exec and reply slides, `timeline`), `answers` (exec answer key), `recorder`,

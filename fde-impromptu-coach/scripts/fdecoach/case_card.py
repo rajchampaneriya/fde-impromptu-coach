@@ -697,7 +697,7 @@ The follow-ups stay hidden until their slides: one from the listener's seat, one
 <textarea id="notes" placeholder="Decision &amp; 1 metric: ...&#10;Headline (by 0:{HEADLINE_BY_SECONDS:02d}): ...&#10;2-3 unknowns that could change the call: ...&#10;{_e(milestone_ph)} &amp; honest value math (flag missing data): ..."></textarea>
 <p class="hint">Kept in this browser only. Five keywords beat a script.</p>
 <h2>5 · Then record</h2>
-<p>Start with <code>fde-coach case session</code>, or type <code>/case</code> in Claude Code.</p>
+<p>Start with <code>fde-coach case session</code>, or type <code>/case</code> in GitHub Copilot or Claude Code.</p>
 <footer>Every company here is fictional. Never name a real client or your employer on camera.</footer>
 </main>
 <script>

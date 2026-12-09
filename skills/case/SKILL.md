@@ -51,13 +51,15 @@ streak. About 30 minutes: 10 to prepare, 10 on camera, 10 on the scorecard.
 The design note is `fde-impromptu-coach/references/case_design.md`; the offline bank is
 `fde-impromptu-coach/assets/case_bank.json`.
 
-Run the CLI as `~/FDE-Impromptu/bin/fde-coach` (written `fde-coach` below). If that file does not exist, the
-coach is not installed: point the user to *Install* in the `fde-impromptu-coach` skill and stop.
+Run the CLI as `~/FDE-Impromptu/bin/fde-coach`, written `fde-coach` below. Reference and asset paths written as
+`fde-impromptu-coach/...` in a repo clone also live at `~/FDE-Impromptu/src/...` after installation, so this skill works
+from any workspace. If `~/FDE-Impromptu/bin/fde-coach` does not exist, the coach is not installed: point the user to
+*Install* in the `fde-impromptu-coach` skill and stop.
 
 ## What to run
 
-Slash arguments: `$ARGUMENTS`. When they are empty, or Claude picked this skill from the conversation, use the
-user's own words. Take the first row that fits.
+Arguments come from the words after the slash command, or `$ARGUMENTS` when expanded. When they are empty, or the agent
+loaded this skill from the conversation, use the user's own words. Take the first row that fits.
 
 | Arguments or words | Run | Tell the user |
 |---|---|---|
@@ -117,8 +119,8 @@ user's own words. Take the first row that fits.
    and the coach JSON are never opened just to run the pass.
 10. Growth reports stay blind-first. Do not reveal a session's coach scores, move ratings or fix
     check before the learner scores or skips the self-score.
-11. Real interview stages and notes stay local. Do not send them to Claude or include them in
-    chat, HTML reports or public files.
+11. Real interview stages and notes stay local. Do not send them to an external model or include
+    them in chat, HTML reports or public files.
 12. The interview classics are about the learner's real career. `case.positioning` lives in local
     config only, names in `case.private_names` are flagged and redacted as they are for Friday
     stories, and the story coverage shows the coach's labels and scores, never a brief.

@@ -45,20 +45,21 @@ Requirements:
   Brio 100) and select it once in QuickTime (**File → New Movie Recording → ⌄**).
   No camera at all? Use `recording.mode=none` (see section 3).
 
-Clone the whole repo outside `~/.claude/skills` (and outside Documents, Desktop
-and Downloads), then run the installer from the clone:
+Clone the whole repo outside `~/.copilot/skills` and `~/.claude/skills` (and
+outside Documents, Desktop and Downloads), then run the installer from the clone:
 
 ```bash
 git clone https://github.com/rajchampaneriya/fde-impromptu-coach ~/Code/fde-impromptu-coach
 bash ~/Code/fde-impromptu-coach/fde-impromptu-coach/install.sh
 ```
 
-The installer links all five skills into `~/.claude/skills` (`link_skills.sh`):
-this one, `fde-learn` and the one-practice skills `impromptu`, `pronunciation`
-and `legato`, so `/impromptu`, `/pronunciation`, `/legato` and `/fde-learn`
-work in every Claude Code session. Claude Code only finds a skill at
-`~/.claude/skills/<name>/SKILL.md`: a repo cloned *into* `~/.claude/skills` is
-one level too deep and stays invisible. Check any time with
+The installer links all seven skills into `~/.copilot/skills` and `~/.claude/skills`
+(`link_skills.sh`): this one, `fde-learn` and the one-practice skills `impromptu`,
+`pronunciation`, `legato`, `stage` and `case`, so `/impromptu`, `/pronunciation`,
+`/legato`, `/stage`, `/case` and `/fde-learn` work in every GitHub Copilot and
+Claude Code session. Both agents look only at `<skills-dir>/<name>/SKILL.md`: a repo
+cloned *into* `~/.copilot/skills` or `~/.claude/skills` is one level too deep and
+stays invisible. Check any time with
 `bash ~/Code/fde-impromptu-coach/fde-impromptu-coach/link_skills.sh --check`.
 
 A zip of only this folder, unzipped into `~/.claude/skills/`, still installs
@@ -195,7 +196,7 @@ at or before `event_time`. Turn the feature off with
 
 | You want to… | Do this |
 |---|---|
-| Record today | Click **Start now** in the morning dialog, double-click `Start Practice.command`, or tell Claude Code "start my FDE practice" |
+| Record today | Click **Start now** in the morning dialog, double-click `Start Practice.command`, or tell GitHub Copilot or Claude Code "start my FDE practice" |
 | See your streak | `fde-coach status` |
 | Review past questions | `fde-coach history` (today's stay hidden until you have recorded) |
 | Make questions harder or easier | tap **Too easy / Too hard** after a session, or `fde-coach level --up` / `--down` |
@@ -203,7 +204,7 @@ at or before `event_time`. Turn the feature off with
 | Revise every one-breath line | `fde-coach answers --index --open` |
 | More (or fewer) exec slides | `fde-coach config --set exec_mode.focus_slots=3` (default 2; `exec_mode.enabled=false` turns exec slides off) |
 | Practise persuading like Cliff Ennico | `fde-coach config --set ennico_mode.enabled=true` (one Ennico slot a day; `ennico_mode.enabled=false` turns it off) |
-| Steer today's topic | ask Claude Code: "make today's FDE questions about a hospital rollout", or `fde-coach generate --replace --brief "hospital rollout"` |
+| Steer today's topic | ask GitHub Copilot or Claude Code: "make today's FDE questions about a hospital rollout", or `fde-coach generate --replace --brief "hospital rollout"` |
 | Tell the coach about yourself | `fde-coach config --set 'learner_context=Backend engineer moving into FDE roles at AI companies; I ramble when challenged'` |
 | Change the time | `fde-coach config --set daily_time=06:15` |
 | Change reminder times | `fde-coach config --set 'reminders.times=["07:00","12:30","20:00","22:00"]'` |
@@ -211,7 +212,7 @@ at or before `event_time`. Turn the feature off with
 | Recorded some other way (e.g. on your phone) | `fde-coach complete --video ~/path/to/video.mov` |
 | Save disk space | `fde-coach config --set keep_recordings_days=14` (deletes local copies older than 14 days that are already on YouTube) |
 | Check today's calendar alert | `fde-coach status` ("armed" means it will alert you until you record) |
-| Legato practice now | `fde-coach legato session` (or "start legato" to Claude Code) |
+| Legato practice now | `fde-coach legato session` (or "start legato" to GitHub Copilot or Claude Code) |
 | Read a particular book today | `fde-coach library list`, then `fde-coach legato generate --replace --passage ID` |
 | Add passages from a free book | `fde-coach library import-gutenberg 2680` (the number in gutenberg.org/ebooks/N) |
 | Something went wrong | `fde-coach doctor`, then `references/troubleshooting.md` |
@@ -261,7 +262,7 @@ slides-plus-voice MP4 with ffmpeg and uploads it privately to YouTube.
 
 | You want to… | Do this |
 |---|---|
-| Start it now | `fde-coach pronounce session --detach` (or "start pronunciation practice" to Claude Code) |
+| Start it now | `fde-coach pronounce session --detach` (or "start pronunciation practice" to GitHub Copilot or Claude Code) |
 | Add / remove a hard word | `fde-coach pronounce words --add entrepreneur` / `--remove WORD` |
 | See the streak and due words | `fde-coach pronounce status` |
 | Review past sessions | `fde-coach pronounce history` |
