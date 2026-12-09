@@ -69,9 +69,15 @@ def _mmss(seconds: int) -> str:
 
 def _box_text(session: Dict[str, Any]) -> str:
     story = int(session["story_seconds"])
-    return (f"The story runs {_mmss(story)}"
+    opener = session.get("opener") or {}
+    lead = (f"An interview classic opens the session ({int(opener.get('seconds') or 90)} s, to the "
+            f"{(opener.get('receiver') or {}).get('role', 'interviewer')}; the question stays hidden until "
+            "its slide). Then the story runs " if opener.get("classic") else "The story runs ")
+    close = ("and the interviewer's \"Do you have any questions for us?\" (30 s)." if session.get("question_back")
+             else "and one question back (30 s).")
+    return (f"{lead}{_mmss(story)}"
             + (", with an interruption somewhere between 1:30 and 2:30" if session.get("interrupt_at") else "")
-            + ", then three follow-ups of 75 seconds each and one question back (30 s).")
+            + f", then three follow-ups of 75 seconds each {close}")
 
 
 def _carry_fix(session: Dict[str, Any]) -> str:
@@ -242,6 +248,9 @@ def inspect_diagram_xml(xml_text: str, session: Dict[str, Any]) -> List[str]:
     inter = str(session.get("interruption") or "").strip().lower()
     if inter and (inter in low_xml or html.escape(inter, quote=True) in low_xml):
         issues.append("spoiler leak: interruption line appears in diagram XML")
+    opener = str((session.get("opener") or {}).get("text") or "").strip().lower()
+    if opener and (opener in low_xml or html.escape(opener, quote=True) in low_xml):
+        issues.append("spoiler leak: the opener question appears in diagram XML")
     return issues
 
 

@@ -176,10 +176,23 @@ CASE_MOVE_KEYS = (
 )
 
 
+OPENER_MODEL = {"headline": "I turn messy legacy rules into working AI systems for operations teams.",
+                "proof": "Last year my team cut a claims backlog by forty percent in one quarter.",
+                "bridge": "That is the work this role needs, and I can walk you through it."}
+QUESTIONS_FOR_US = {
+    "their_problem": "What would make the first ninety days a clear success for this team?",
+    "how_they_decide": "What separates a good forward deployed engineer from a great one here?",
+    "open_objection": "Is there anything in what you heard today that makes you hesitate about me?",
+}
+
+
 def case_coach(prompt: str) -> int:
     """The coach's scorecard. FAKE_CLAUDE_COACH_SCORES sets the six scores (default 3,3,3,3,3,3);
-    FAKE_CLAUDE_MOVES, FAKE_CLAUDE_FIX_CHECK and FAKE_CLAUDE_FIX_DIM override growth fields."""
+    FAKE_CLAUDE_MOVES, FAKE_CLAUDE_FIX_CHECK and FAKE_CLAUDE_FIX_DIM override growth fields.
+    The interview classics: FAKE_CLAUDE_OPENER_SCORE (default 3), FAKE_CLAUDE_OPENER=bad_quote,
+    FAKE_CLAUDE_SELF_MATCH=false, FAKE_CLAUDE_POSITIONING=strays, FAKE_CLAUDE_PROBES (JSON list)."""
     scores = [int(x) for x in os.environ.get("FAKE_CLAUDE_COACH_SCORES", "3,3,3,3,3,3").split(",")]
+    case_part = prompt.split("# The case\n", 1)[1] if "# The case\n" in prompt else prompt   # the rubric names fields too
     retry = "previous attempt was rejected" in prompt
     beats = ("hook", "headline", "clarity", "alignment", "reality", "execution", "open_loop")
     body = {
@@ -217,6 +230,33 @@ def case_coach(prompt: str) -> int:
             body["fix_check"] = {"applied": "yes", "quote": quote, "at": at}
             if os.environ.get("FAKE_CLAUDE_FIX_CHECK"):
                 body["fix_check"] = json.loads(os.environ["FAKE_CLAUDE_FIX_CHECK"])
+    heard = "None: no transcriber" not in prompt
+    if "Write the `opener` block" in case_part:
+        opener = {"model_answer": dict(OPENER_MODEL)}
+        if heard:
+            hit = {"hit": True, "quote": quote, "at": at}
+            moves = {k: dict(hit) for k in ("opener_answer_first", "opener_proof", "opener_receiver", "opener_bridge")}
+            if os.environ.get("FAKE_CLAUDE_OPENER") == "bad_quote":
+                moves["opener_proof"]["quote"] = "we will triple revenue with quantum blockchain magic"
+            if "# Self-evidence" in case_part:     # answers even when told the data is not ready
+                match = os.environ.get("FAKE_CLAUDE_SELF_MATCH", "true") != "false"
+                moves["calibrated_self"] = dict(hit) if match else {"hit": False, "quote": "", "at": ""}
+                opener["self_check"] = {"named": "being too detailed with executives",
+                                        "data": "strategy is your top growth area", "match": match}
+            opener.update(score=int(os.environ.get("FAKE_CLAUDE_OPENER_SCORE", "3")), quote=quote, at=at,
+                          feedback="Say the result with its number in your second sentence, then stop.",
+                          moves=moves, trap={"avoided": True, "quote": "", "at": ""})
+            if "# The learner's positioning line" in case_part:
+                agrees = os.environ.get("FAKE_CLAUDE_POSITIONING", "agrees") == "agrees"
+                opener["positioning"] = {"agrees": agrees, "note": "Same claim as your line, with new proof." if agrees
+                                         else "The answer leads with team size, not the line about rules and AI."}
+        body["opener"] = opener
+    if "`probes`" in case_part:
+        body["probes"] = json.loads(os.environ.get("FAKE_CLAUDE_PROBES", "[6, 9]"))
+    if "`questions_for_us`" in case_part:
+        body["questions_for_us"] = dict(QUESTIONS_FOR_US)
+        if heard:
+            body["question_back_kind"] = os.environ.get("FAKE_CLAUDE_QB_KIND", "their_problem")
     print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": json.dumps(body)}))
     return 0
 

@@ -1,11 +1,12 @@
 """Case Drill deck (the same blue/Calibri look as the other practices). QuickTime records the
 camera while it plays.
 
-Slides: intro (the fix carried from the last scorecard, this week's focus) · cold brief (phase 3
-only: the case appears here, two minutes to prepare) · the story (phase 1 shows the seven beats,
-phase 2 the four cue words, phase 3 nothing) with, from phase 2, an interruption slide at a
-random point 90-150 s in · reset · three follow-ups, each seen only on its own slide · the
-question back · closing.
+Slides: intro (the fix carried from the last scorecard, this week's focus) · the opener (Monday to
+Thursday: one interview classic, seen only on its slide, asked by the receiver of the phase) · cold
+brief (phase 3 only: the case appears here, two minutes to prepare) · the story (phase 1 shows the
+seven beats, phase 2 the four cue words, phase 3 nothing) with, from phase 2, an interruption slide
+at a random point 90-150 s in · reset · three follow-ups, each seen only on its own slide · the
+question back ("Do you have any questions for us?" on Fridays) · closing.
 
 `slide_plan` is the single timeline: the recorder's length, the YouTube chapters and the
 speaking windows the delivery metrics measure all come from it.
@@ -39,9 +40,13 @@ def _c(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def slide_plan(session: Dict[str, Any], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Every timed slide in order (the closing slide has no timer)."""
+    """Every timed slide in order (the closing slide has no timer). The opener slide comes from the
+    session, never from today's settings, so a session recorded before openers keeps its timeline."""
     c = _c(cfg)
     plan: List[Dict[str, Any]] = [{"kind": "intro", "seconds": int(c.get("intro_seconds", 15))}]
+    opener = session.get("opener") or {}
+    if opener.get("classic"):
+        plan.append({"kind": "opener", "seconds": int(opener.get("seconds") or 90)})
     if session.get("cold"):
         plan.append({"kind": "cold", "seconds": int(c.get("cold_brief_seconds", 120))})
     story = int(session["story_seconds"])
@@ -71,10 +76,12 @@ def default_durations(cfg: Dict[str, Any]) -> List[int]:
 def windows(session: Dict[str, Any], cfg: Dict[str, Any], offset: float = 0.0) -> Dict[str, Any]:
     """Recording-time windows (seconds from the start of the video) for each part the learner speaks."""
     t = float(offset)
-    out: Dict[str, Any] = {"story": [], "interruption": None, "follow_ups": [], "question_back": None}
+    out: Dict[str, Any] = {"opener": None, "story": [], "interruption": None, "follow_ups": [], "question_back": None}
     for p in slide_plan(session, cfg):
         span = (t, t + p["seconds"])
-        if p["kind"] == "story":
+        if p["kind"] == "opener":
+            out["opener"] = span
+        elif p["kind"] == "story":
             out["story"].append(span)
         elif p["kind"] == "interruption":
             out["interruption"] = span
@@ -88,10 +95,13 @@ def windows(session: Dict[str, Any], cfg: Dict[str, Any], offset: float = 0.0) -
 
 
 def chapters(session: Dict[str, Any], cfg: Dict[str, Any], offset: float = 0.0) -> List[Tuple[int, str]]:
-    """YouTube chapters: Intro, Story, Follow-up 1-3, Question back (the cold brief rides in the intro,
-    the interruption in the story)."""
+    """YouTube chapters: Intro, Opener (when there is one), Story, Follow-up 1-3, Question back (the cold
+    brief rides in the intro or the opener, the interruption in the story)."""
     w = windows(session, cfg, offset)
-    marks = [(0, "Intro"), (int(w["story"][0][0]), "Story")]
+    marks = [(0, "Intro")]
+    if w["opener"]:
+        marks.append((int(w["opener"][0]), "Opener"))
+    marks.append((int(w["story"][0][0]), "Story"))
     marks += [(int(s), f"Follow-up {i}") for i, (s, _) in enumerate(w["follow_ups"], 1)]
     marks.append((int(w["question_back"][0]), "Question back"))
     return marks
@@ -145,10 +155,53 @@ def _intro_slide(prs, session: Dict[str, Any], stats: Dict[str, Any], seconds: i
     _text(s, px, 1.6, pw, 0.9, [(str(int(stats.get("current", 0))), {"size": 54, "bold": True, "color": BLUE})],
           align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     _text(s, px, 2.5, pw, 0.35, [("weekday streak", {"size": 14, "color": NAVY})], align=PP_ALIGN.CENTER)
-    _text(s, px, 3.0, pw, 0.35, [("story · 3 follow-ups · 1 question", {"size": 12, "color": GRAY_LIGHT})],
-          align=PP_ALIGN.CENTER)
+    arc = ("opener · story · follow-ups · question" if (session.get("opener") or {}).get("classic")
+           else "story · 3 follow-ups · 1 question")
+    _text(s, px, 3.0, pw, 0.35, [(arc, {"size": 12, "color": GRAY_LIGHT})], align=PP_ALIGN.CENTER)
     _timed(s, seconds, f"Starting in {seconds} seconds. Stand tall, eyes on the lens.")
     _notes(s, "The camera is recording. The case card is in reach, not in hand.")
+
+
+OPENER_SHAPE = (("Headline", "answer in one sentence"), ("Proof", "one result with a number"),
+                ("Bridge", "why this role, then stop"))
+
+
+def _opener_slide(prs, session: Dict[str, Any], seconds: int) -> None:
+    """One interview classic, asked by the receiver of the phase, before the case. Phase 1 shows the
+    headline, proof and bridge shape, phase 2 the three cue words, phase 3 nothing."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    _background(s)
+    op = session["opener"]
+    rec = op.get("receiver") or {}
+    role = str(rec.get("role") or "interviewer")
+    _label(s, f"Opener  ·  an interview classic  ·  {_mmss(seconds)}")
+    _text(s, MARGIN, 1.25, CONTENT_W, 0.5, [(f"TO THE {role.upper()}", {"size": 18, "bold": True, "color": BLUE}),
+                                            (f"  ·  cares about {rec['cares']}" if rec.get("cares") else "",
+                                             {"size": 18, "color": GRAY})], name="Receiver")
+    top = 1.8
+    if op.get("target"):
+        _text(s, MARGIN, top, CONTENT_W, 0.4, [("The role:  ", {"size": 16, "bold": True, "color": BLUE}),
+                                               (str(op["target"]), {"size": 16, "color": NAVY})], name="Role")
+        top = 2.25
+    text = str(op.get("text") or op.get("question") or "")
+    size = fit_font_size(text, CONTENT_W, 1.9, sizes=(48, 44, 40, 36, 32, 28))
+    _text(s, MARGIN, top, CONTENT_W, 1.9, [(text, {"size": size, "bold": True, "color": NAVY})],
+          anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.05, name="Opener")
+    screen = PHASES[int(session.get("phase", 1))]["screen"]
+    if screen == "beats":
+        gap = 0.2
+        w = (CONTENT_W - 2 * gap) / 3
+        for i, (name, hint) in enumerate(OPENER_SHAPE):
+            x = MARGIN + i * (w + gap)
+            _rect(s, x, 4.45, w, 1.15, BLUE_TINT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, name=f"Shape {i + 1}")
+            _text(s, x, 4.6, w, 0.45, [(name, {"size": 20, "bold": True, "color": NAVY})], align=PP_ALIGN.CENTER)
+            _text(s, x, 5.08, w, 0.4, [(hint, {"size": 15, "color": GRAY})], align=PP_ALIGN.CENTER)
+    elif screen == "cues":
+        _text(s, MARGIN, 4.5, CONTENT_W, 1.0, [("  /  ".join(name for name, _ in OPENER_SHAPE),
+                                                {"size": 36, "bold": True, "color": NAVY})],
+              align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, name="Cue words")
+    _timed(s, seconds, "Opener", cue=(max(5, seconds - 15), "Bridge, then stop"))
+    _notes(s, "Answer in your first sentence. One result with a number. Bridge to this role, then stop.")
 
 
 def _cold_slide(prs, session: Dict[str, Any], seconds: int) -> None:
@@ -278,6 +331,20 @@ def _follow_up_slide(prs, session: Dict[str, Any], i: int, seconds: int) -> None
 def _question_back_slide(prs, session: Dict[str, Any], seconds: int) -> None:
     s = prs.slides.add_slide(prs.slide_layouts[6])
     _background(s)
+    if session.get("question_back"):
+        # Friday: the interviewer closes with interview classic 10.
+        _label(s, f"Questions for us  ·  {_mmss(seconds)}")
+        _text(s, MARGIN, 1.3, CONTENT_W, 0.5, [(f"The {listener_role(session)} asks", {"size": 18, "bold": True,
+                                                                                       "color": BLUE})])
+        _text(s, MARGIN, 1.9, CONTENT_W, 1.8, [(str(session["question_back"]), {"size": 44, "bold": True, "color": NAVY})],
+              anchor=MSO_ANCHOR.MIDDLE, line_spacing=1.05, name="Question back")
+        if PHASES[int(session.get("phase", 1))]["screen"] != "none":
+            _text(s, MARGIN, 4.1, CONTENT_W, 0.9, [(
+                "Ask one real question: about their problem, how they decide, or what would make them hesitate "
+                "about you.", {"size": 20, "color": GRAY})], line_spacing=1.1)
+        _timed(s, seconds, "Questions for us")
+        _notes(s, "One real question. Not 'no, you covered everything'.")
+        return
     _label(s, f"Your question back  ·  {_mmss(seconds)}")
     line = f"Ask the {listener_role(session)} one question that moves the decision forward."
     _text(s, MARGIN, 1.7, CONTENT_W, 2.2, [(line, {"size": 40, "color": NAVY})], anchor=MSO_ANCHOR.MIDDLE,
@@ -291,12 +358,19 @@ def _closing_slide(prs, session: Dict[str, Any]) -> None:
     _background(s)
     _label(s, "Session complete")
     _text(s, MARGIN, 1.2, CONTENT_W, 0.9, [("That\u2019s today\u2019s case.", {"size": 44, "color": NAVY})])
+    scores = ("six scores, one for the opener, one fix" if (session.get("opener") or {}).get("classic")
+              else "six scores, one fix")
     _text(s, MARGIN, 2.15, CONTENT_W, 0.6, [(
-        "Recording stops on its own. Next: score yourself blind (six scores, one fix), then open the scorecard.",
+        f"Recording stops on its own. Next: score yourself blind ({scores}), then open the scorecard.",
         {"size": 18, "color": GRAY})])
     runs = []
+    opener = session.get("opener") or {}
+    if opener.get("classic"):
+        runs += [("Opener.  ", {"size": 16, "bold": True, "color": BLUE}),
+                 (str(opener.get("text") or ""), {"size": 16, "color": NAVY})]
     for i, q in enumerate(session.get("follow_ups") or [], 1):
-        runs.append((f"{i}.  ", {"size": 16, "bold": True, "color": BLUE, "newline": True, "space_before": 8 if i > 1 else 0}))
+        runs.append((f"{i}.  ", {"size": 16, "bold": True, "color": BLUE, "newline": True,
+                                 "space_before": 8 if i > 1 or runs else 0}))
         runs.append((q["text"], {"size": 16, "color": NAVY}))
     _text(s, MARGIN, 3.0, CONTENT_W, 3.5, runs, line_spacing=1.05, name="Follow-ups")
     set_transition(s, None)
@@ -311,6 +385,8 @@ def build_deck(session: Dict[str, Any], stats: Dict[str, Any], cfg: Dict[str, An
         k, secs = p["kind"], int(p["seconds"])
         if k == "intro":
             _intro_slide(prs, session, stats, secs)
+        elif k == "opener":
+            _opener_slide(prs, session, secs)
         elif k == "cold":
             _cold_slide(prs, session, secs)
         elif k == "story":

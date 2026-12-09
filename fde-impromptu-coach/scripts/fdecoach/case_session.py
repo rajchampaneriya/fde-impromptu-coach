@@ -22,13 +22,20 @@ GCAL_PREFIX = "fdecase"  # event ids: a-v and 0-9 only
 
 
 def _describe(s: Dict[str, Any]) -> Dict[str, Any]:
-    """What status and history show. The follow-ups stay hidden until the day is recorded, and a
-    phase 3 cold case hides its brief too."""
+    """What status and history show. The follow-ups and the opener stay hidden until the day is
+    recorded, and a phase 3 cold case hides its brief too."""
     c = s.get("case") or {}
     hidden = s.get("cold") and not s.get("recorded")
     out = {"kind": s.get("kind"), "phase": s.get("phase"), "domain": s.get("domain_label"),
            "company": "cold case (on its slide)" if hidden else c.get("company"),
            "listener": (c.get("listener") or {}).get("role"), "story_seconds": s.get("story_seconds")}
+    op = s.get("opener") or {}
+    if op.get("classic"):
+        out["opener"] = ({"classic": op["classic"], "question": op.get("question"), "asked_as": op.get("text")}
+                         if s.get("recorded") else "hidden until its slide")
+    if s.get("story_classic"):
+        from .case_classics import classic
+        out["story_question"] = classic(int(s["story_classic"]))["question"]
     if s.get("recorded"):
         out["follow_ups"] = [q.get("text") for q in s.get("follow_ups") or []]
         a = s.get("analysis") or {}
@@ -69,8 +76,14 @@ def build_metadata(session: Dict[str, Any], cfg: Dict[str, Any], marks: Optional
     if marks:
         lines += [f"{m // 60}:{m % 60:02d} {label}" for m, label in marks]
         lines.append("")
+    op = session.get("opener") or {}
+    if op.get("classic"):
+        lines += [f"Opener (interview classic {op['classic']}): {op.get('text', '')}", ""]
     if story:
         lines += ["Friday: one real project, anonymized, told for an interviewer. The brief stays off YouTube."]
+        if session.get("story_classic"):
+            from .case_classics import classic
+            lines.append(f"Told as the answer to: {classic(int(session['story_classic']))['question']}")
     else:
         lst = c.get("listener") or {}
         lines += [f"Case: {c.get('company', '')}, a fictional company. {c.get('company_profile', '')}",
@@ -110,13 +123,44 @@ def case_history(ctx) -> History:
     return practice.history(ctx.paths, SPEC, ctx.cfg)
 
 
-def ensure_today(ctx, replace: bool = False, brief: str = "", source: Optional[str] = None) -> Tuple[Dict[str, Any], bool]:
-    session, created = practice.ensure_today(ctx, SPEC, replace=replace, brief=brief, source=source)
+def ensure_today(ctx, replace: bool = False, brief: str = "", source: Optional[str] = None,
+                 classic: Optional[int] = None) -> Tuple[Dict[str, Any], bool]:
+    options: Dict[str, Any] = {"brief": brief, "source": source}
+    if classic:
+        options["classic"] = int(classic)
+    session, created = practice.ensure_today(ctx, SPEC, replace=replace, **options)
     if replace and created:
         stale = case_card.diagram_path(ctx.paths, session)
         if stale.exists():
             stale.unlink()
     return session, created
+
+
+def set_classic(ctx, classic_id: int) -> Tuple[Dict[str, Any], bool]:
+    """Ask a chosen interview classic today and keep the case: swap the opener (1, 2, 3, 4, 5, 8, 9), or
+    reframe Friday's story (6, 7), then rebuild the deck. With no case yet, today's case is built with it."""
+    from . import case_classics as cc
+    from .state import file_lock
+    date = practice.period(SPEC)
+    with file_lock(ctx.paths, "generate", blocking=True):
+        hist = case_history(ctx)
+        session = hist.get(date)
+        if session is not None:
+            if session.get("recorded"):
+                raise RuntimeError("Today's case is already recorded; its opener can't change.")
+            n = case.check_classic(classic_id, str(session.get("kind") or "new"))
+            if n in cc.STORY_CLASSICS:
+                session["story_classic"] = n
+                session.setdefault("case", {})["ask"] = case.story_ask(n)
+            else:
+                session["opener"] = cc.make_opener(hist, ctx.cfg, date, int(session.get("phase") or 1), n,
+                                                   cc.target_for(ctx.cfg, str(session.get("brief") or ""),
+                                                                 str(session.get("target_role") or "")))
+            pptx, ppsx = SPEC.build_deck(session, practice.streaks(hist, date), ctx.cfg, ctx.paths.decks)
+            with file_lock(ctx.paths, "history", blocking=True):
+                practice._put(hist, session, pptx, ppsx)
+            return session, False
+    return ensure_today(ctx, classic=classic_id)
 
 
 def daily(ctx, from_prompt: bool = False) -> Dict[str, Any]:
@@ -161,10 +205,16 @@ def prep(ctx, open_page: bool = True, open_diagram: bool = False, refresh_diagra
         macos.open_path(page)
     if open_diagram and diag:
         macos.open_path(diag)
-    return {"day": session["day_number"], "date": session["date"], "created": created, "kind": session.get("kind"),
-            "phase": session.get("phase"), "domain": session.get("domain_label"),
-            "company": "cold case (on its slide)" if hidden else (session.get("case") or {}).get("company"),
-            "page": str(page), "diagram": str(diag) if diag else None, "recorded": bool(session.get("recorded"))}
+    out = {"day": session["day_number"], "date": session["date"], "created": created, "kind": session.get("kind"),
+           "phase": session.get("phase"), "domain": session.get("domain_label"),
+           "company": "cold case (on its slide)" if hidden else (session.get("case") or {}).get("company"),
+           "page": str(page), "diagram": str(diag) if diag else None, "recorded": bool(session.get("recorded"))}
+    if (session.get("opener") or {}).get("classic"):
+        out["opener"] = "an interview classic before the story, hidden until its slide"
+    if session.get("story_classic"):
+        from .case_classics import classic
+        out["story_question"] = classic(int(session["story_classic"]))["question"]
+    return out
 
 
 def card_page(ctx, session: Dict[str, Any]) -> Path:

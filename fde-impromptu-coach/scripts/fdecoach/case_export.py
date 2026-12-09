@@ -39,6 +39,11 @@ def _rating(s: Dict[str, Any], key: Optional[str] = None) -> Optional[int]:
     return int(mine[key]) if key else int(round(sum(mine.values()) / len(mine)))
 
 
+def classic_rating(s: Dict[str, Any]) -> Optional[int]:
+    from .case_classics import rating
+    return rating(s)
+
+
 def _sessions(ctx, since: dt.date) -> List[Dict[str, Any]]:
     hist = _hist(ctx)
     return [hist.sessions[k] for k in sorted(hist.sessions)
@@ -77,6 +82,12 @@ def question_rows(ctx, since: dt.date) -> List[Dict[str, Any]]:
             add(f"{c.get('ask', '')} ({c.get('company', '')}, to the {(c.get('listener') or {}).get('role', '')})",
                 "AI & agents" if ai else "System design", _rating(s),
                 " ".join(x for x in (ma.get("headline"), ma.get("open_loop")) if x), company, s["date"])
+        op = s.get("opener") or {}
+        if op.get("classic"):
+            # One row per interview classic, merged across wordings: Times asked counts every wording.
+            om = (coach.get("opener") or {}).get("model_answer") or {}
+            add(str(op.get("question") or op.get("text") or ""), "Motivation & fit", classic_rating(s),
+                " ".join(x for x in (om.get("headline"), om.get("proof"), om.get("bridge")) if x), company, s["date"])
         answers = coach.get("follow_up_answers") or []
         lead = _rating(s, "leadership")
         if s.get("interruption") and s.get("interrupt_at"):
@@ -100,11 +111,17 @@ def story_rows(ctx, since: dt.date) -> List[Dict[str, Any]]:
         coach = _read_json(coach_path(ctx.paths, dt.date.fromisoformat(s["date"])), {})
         ma = coach.get("model_answer") or {}
         brief = str((s.get("case") or {}).get("situation", ""))
+        best_for = str(coach.get("best_for", ""))
+        if coach.get("probes"):
+            from .case_classics import COVERAGE_CLASSICS, label
+            classics = [label(p) for p in coach["probes"] if p in COVERAGE_CLASSICS]
+            if classics:
+                best_for = f"{best_for}; answers: {', '.join(classics)}" if best_for else f"answers: {', '.join(classics)}"
         out[brief] = {"Story": brief, "Clarity: ambiguity you framed": ma.get("clarity", ""),
                       "Alignment: who backed which path": ma.get("alignment", ""),
                       "Reality: what you tested": ma.get("reality", ""),
                       "Execution: what shipped, with the number": ma.get("execution", ""),
-                      "Best for": coach.get("best_for", "")}
+                      "Best for": best_for}
     return list(out.values())
 
 

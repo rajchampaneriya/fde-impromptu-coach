@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "note": "The ten interview classics as probe cards for Case Drill. Classics 1, 2, 3, 4, 5, 8 and 9 are openers (Monday to Thursday, before the story); 6 and 7 frame the Friday story; 10 is the Friday question back. Wordings vary so the learner hears what is being tested, not one sentence. validate_opener_bank() in fdecoach/case_classics.py checks every card.",
+  "receivers": {
+    "1": {"role": "Recruiter", "cares": "fit and a clear story"},
+    "2": {"role": "Hiring manager", "cares": "proof you can do this job"},
+    "3": {"role": "VP and Chief Architect", "cares": "judgment and range"}
+  },
+  "assets": {
+    "positioning_line": "One sentence in your own words: who you are, the problem you solve and for whom.",
+    "evidence_index": "Your Friday stories, tagged by the coach with the classics each one answers.",
+    "self_evidence": "The growth layer's own numbers: strengths, the top growth area, composure under questions.",
+    "target_reason": "Why this company and this role, from case.target_roles or a brief."
+  },
+  "classics": [
+    {
+      "id": 1,
+      "key": "about_you",
+      "label": "about you",
+      "slot": "opener",
+      "question": "Tell us a bit about yourself.",
+      "tests": "Can you frame yourself as the answer to their problem?",
+      "wordings": [
+        "Tell us a bit about yourself.",
+        "Walk me through your background.",
+        "Give me the two-minute version of you.",
+        "Before we get into the case, who are you and what do you do?"
+      ],
+      "shape": "Headline: who you are, the problem you solve and for whom, in one sentence. Proof: two results with numbers. Bridge: why this role now, ending on a hook toward your best story.",
+      "trap": "Walking through your CV in date order.",
+      "assets": ["positioning_line", "evidence_index"]
+    },
+    {
+      "id": 2,
+      "key": "strengths_weaknesses",
+      "label": "strengths and weaknesses",
+      "slot": "opener",
+      "question": "What are your strengths and weaknesses?",
+      "tests": "Do you know yourself, and do you change?",
+      "wordings": [
+        "What are your strengths and weaknesses?",
+        "What is your biggest strength, and which weakness are you working on?",
+        "What would your last manager say you should work on?",
+        "Name one thing you do better than most people and one thing you are still fixing."
+      ],
+      "shape": "Headline: one strength with proof and one real weakness. Proof: the practice you run and its measured trend. Bridge: what you still watch for.",
+      "trap": "A strength dressed up as a weakness, such as being a perfectionist.",
+      "assets": ["self_evidence"]
+    },
+    {
+      "id": 3,
+      "key": "why_here",
+      "label": "why here",
+      "slot": "opener",
+      "question": "Why do you want to work here?",
+      "tests": "Did you do the work, and is the reason about them?",
+      "wordings": [
+        "Why do you want to work here?",
+        "Why this company, and why now?",
+        "Of all the places you could go, why us?"
+      ],
+      "shape": "Headline: their problem you want to own. Proof: where you solved a version of it. Bridge: what you would do in your first 90 days.",
+      "trap": "Praise that any company could receive.",
+      "assets": ["target_reason", "evidence_index"]
+    },
+    {
+      "id": 4,
+      "key": "five_years",
+      "label": "five years",
+      "slot": "opener",
+      "question": "Where do you see yourself in 5 years?",
+      "tests": "Does this role sit on a path that makes sense?",
+      "wordings": [
+        "Where do you see yourself in five years?",
+        "What do you want to be known for five years from now?",
+        "Picture yourself five years from now. What are you doing, and how does this role get you there?"
+      ],
+      "shape": "Headline: the capability you will have built, not a title. Proof: the pattern in your path so far. Bridge: why this role is the next step.",
+      "trap": "A job title, or saying you want the interviewer's job.",
+      "assets": ["positioning_line", "self_evidence"]
+    },
+    {
+      "id": 5,
+      "key": "why_hire",
+      "label": "why hire you",
+      "slot": "opener",
+      "question": "Why should we hire you?",
+      "tests": "Can you match your evidence to their needs?",
+      "wordings": [
+        "Why should we hire you?",
+        "What do you bring that the other candidates do not?",
+        "Convince me in a minute that you are the right person for this role.",
+        "If we hire you, what changes for this team in your first year?"
+      ],
+      "shape": "Headline: their top need and your match, in one sentence. Proof: two or three results. Bridge: the risk you remove for them.",
+      "trap": "Adjectives with no results behind them.",
+      "assets": ["evidence_index", "target_reason"]
+    },
+    {
+      "id": 6,
+      "key": "challenge",
+      "label": "a challenge",
+      "slot": "story",
+      "question": "Tell me about a challenge at work and how you dealt with it.",
+      "tests": "Judgment and ownership when a plan fails.",
+      "wordings": [
+        "Tell me about a challenge at work and how you dealt with it.",
+        "Tell me about a time your first plan failed. What did you do?",
+        "What is the hardest problem you have solved at work, and how did you solve it?"
+      ],
+      "shape": "The full Friday spine: hook, headline, Clarity, Alignment, Reality, Execution, open loop.",
+      "trap": "A challenge in which you made no decision.",
+      "assets": ["evidence_index"]
+    },
+    {
+      "id": 7,
+      "key": "achievement",
+      "label": "greatest achievement",
+      "slot": "story",
+      "question": "What is your greatest professional achievement?",
+      "tests": "The size of the impact and your part in it.",
+      "wordings": [
+        "What is your greatest professional achievement?",
+        "What are you proudest of in your career so far?",
+        "Tell me about the result you would put at the top of your CV."
+      ],
+      "shape": "The full Friday spine, with the number that proved it.",
+      "trap": "Saying we with no I, or giving no number.",
+      "assets": ["evidence_index"]
+    },
+    {
+      "id": 8,
+      "key": "why_leaving",
+      "label": "why leaving",
+      "slot": "opener",
+      "question": "Why are you leaving your current job?",
+      "tests": "Is the move a pull or a push?",
+      "wordings": [
+        "Why are you leaving your current job?",
+        "Why are you looking for a move now?",
+        "You seem to be doing well where you are. Why change?"
+      ],
+      "shape": "Headline: what you are moving toward. Proof: what you built and learned where you are. Bridge: why this role is the place to do it next.",
+      "trap": "Complaining about your employer.",
+      "assets": ["positioning_line", "target_reason"]
+    },
+    {
+      "id": 9,
+      "key": "stress_pressure",
+      "label": "stress and pressure",
+      "slot": "opener",
+      "question": "How do you handle stress and pressure?",
+      "tests": "Do you have a method, or only a claim?",
+      "wordings": [
+        "How do you handle stress and pressure?",
+        "Tell me about the last time you were under real pressure at work. What did you do?",
+        "What do you do when everything is urgent and something breaks?",
+        "How do you stay calm when a customer is angry and the deadline is tomorrow?"
+      ],
+      "shape": "Headline: what you do under pressure, a behaviour and not a trait. Proof: one moment and your drill numbers. Bridge: how you keep others steady.",
+      "trap": "Saying you work well under pressure with nothing behind it.",
+      "assets": ["self_evidence", "evidence_index"]
+    },
+    {
+      "id": 10,
+      "key": "questions_for_us",
+      "label": "questions for us",
+      "slot": "question_back",
+      "question": "Do you have any questions for us?",
+      "tests": "Curiosity, judgment and a strong close.",
+      "wordings": [
+        "Do you have any questions for us?",
+        "What would you like to ask us?",
+        "We have a few minutes left. What do you want to know?"
+      ],
+      "shape": "One question about their problem, how they decide, or what would make them hesitate about you.",
+      "trap": "Saying no, you covered everything.",
+      "assets": ["target_reason"]
+    }
+  ]
+}

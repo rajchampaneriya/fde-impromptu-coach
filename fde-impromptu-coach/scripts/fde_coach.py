@@ -510,7 +510,7 @@ def cmd_config(args) -> int:
                 except (ValueError, AttributeError, TypeError) as exc:
                     print(f"bad {key} {raw!r}: {exc}; for example: --set '{key}=[\"Mon\",\"Wed\",\"Fri\"]'")
                     return 2
-                reinstall = reinstall or key.startswith("case.")
+                reinstall = reinstall or (key.startswith("case.") and not key.startswith("case.opener."))
             node = user
             parts = key.split(".")
             for part in parts[:-1]:
@@ -846,21 +846,35 @@ def cmd_case(args) -> int:
         print(f"  case card  : {out['page']}")
         if out.get("diagram"):
             print(f"  problem map: {out['diagram']}")
+        if out.get("opener"):
+            print(f"  opener     : {out['opener']}")
+        if out.get("story_question"):
+            print(f"  told as    : {out['story_question']}")
         print("Prepare off camera (about 10 minutes), then: fde-coach case session")
         return 0
     if c == "generate":
         try:
-            session, created = case_session.ensure_today(ctx, replace=args.replace, brief=args.brief or "",
-                                                         source=args.source)
+            if args.classic and not args.replace:
+                session, created = case_session.set_classic(ctx, args.classic)
+            else:
+                session, created = case_session.ensure_today(ctx, replace=args.replace, brief=args.brief or "",
+                                                             source=args.source, classic=args.classic)
         except RuntimeError as exc:
             print(str(exc))
             return 2
         cc = session.get("case") or {}
+        op = session.get("opener") or {}
         out = {"date": session["date"], "day": session["day_number"], "created": created, "source": session["source"],
                "kind": session.get("kind"), "phase": session.get("phase"), "domain": session.get("domain_label"),
                "company": "cold case (on its slide)" if session.get("cold") else cc.get("company"),
                "listener": (cc.get("listener") or {}).get("role"), "deck": session["deck_path"],
                "follow_ups": "hidden until their slides", "notes": session.get("notes", [])}
+        if op.get("classic"):
+            out["opener"] = (f"classic {op['classic']}: {op['question']} (its wording stays hidden until its slide)"
+                             if args.classic else "hidden until its slide")
+        if session.get("story_classic"):
+            from fdecoach.case_classics import classic as classic_card
+            out["story_question"] = classic_card(int(session["story_classic"]))["question"]
         if args.open:
             from fdecoach import macos
             macos.powerpoint_open(Path(session["deck_path"]), ctx.cfg.get("presentation_app"))
@@ -1064,8 +1078,9 @@ def _case_scoring(ctx, args) -> int:
             return 0
         scores = case_score.parse_scores(args.self) if args.self else None
         at = case_score.parse_mmss(args.headline_at) if args.headline_at else None
-        if scores or args.skip_self or args.fix is not None or at is not None:
-            case_score.save_self(ctx, date, scores=scores, skip=args.skip_self, fix=args.fix, headline_at=at)
+        if scores or args.skip_self or args.fix is not None or at is not None or args.opener is not None:
+            case_score.save_self(ctx, date, scores=scores, skip=args.skip_self, fix=args.fix, headline_at=at,
+                                 opener=args.opener)
         out = case_score.summary(ctx, date)
         if out.get("self") and case_score.self_done(case_score.recorded_session(ctx, date)):
             case_score.write_scorecard(ctx, date)
@@ -1078,7 +1093,11 @@ def _case_scoring(ctx, args) -> int:
     if out["self"] is None:
         print(f"Day {out['day']} ({out['date']}): score yourself first, blind. Six scores from 1 to 5 in this order:")
         print("  " + ", ".join(out["order"]))
-        print("  fde-coach case score --self 3,4,2,3,3,4 --fix \"one line\"   (or --skip-self)")
+        if out.get("opener"):
+            print(f"  then one for the opener ({out['opener']['question']}): --opener N")
+            print("  fde-coach case score --self 3,4,2,3,3,4 --opener 3 --fix \"one line\"   (or --skip-self)")
+        else:
+            print("  fde-coach case score --self 3,4,2,3,3,4 --fix \"one line\"   (or --skip-self)")
         print(f"Coach: {out['coach'].split(':')[0]}.  Analysis: {out['analysis']} (transcript {out['transcript']})")
         return 0
     labels = dict(case_score.DIMENSIONS)
@@ -1089,6 +1108,11 @@ def _case_scoring(ctx, args) -> int:
         m, ch = mine.get(k, "-"), coach.get(k, "-")
         gap = f"  ({mine[k] - coach[k]:+d})" if k in mine and k in coach else ""
         print(f"  {label:<26} you {m}   coach {ch}{gap}")
+    if out.get("opener"):
+        o = out["opener"]
+        gap = f"  ({o['gap']:+d})" if isinstance(o.get("gap"), int) else ""
+        print(f"  {'Opener (classic ' + str(o['classic']) + ')':<26} you {o.get('self') or '-'}   "
+              f"coach {o.get('coach', '-')}{gap}")
     if out.get("fix") or out.get("coach_fix"):
         print(f"The one fix: {out.get('fix') or out.get('coach_fix')}")
     print(f"Scorecard: fde-coach case scorecard --open  ({out['scorecard']})")
@@ -1461,6 +1485,9 @@ def build_parser() -> argparse.ArgumentParser:
     cg.add_argument("--replace", action="store_true", help="a new case (only before recording)")
     cg.add_argument("--brief", help="target an interview, e.g. 'Databricks FDE, lakehouse and agents'")
     cg.add_argument("--source", choices=["auto", "claude", "bank"], help="auto: Claude, then the bank")
+    cg.add_argument("--classic", type=int, choices=range(1, 11), metavar="N",
+                    help="ask interview classic N today (1-5, 8, 9 on the opener slide; 6 or 7 frames Friday's "
+                         "story); without --replace the case stays")
     cg.add_argument("--open", action="store_true", help="open the deck afterwards")
     cg.set_defaults(func=cmd_case)
     cst = csub.add_parser("status", help="weekday streak, phase, today's case")
@@ -1475,6 +1502,8 @@ def build_parser() -> argparse.ArgumentParser:
     csc.add_argument("--date", help="YYYY-MM-DD (default: today)")
     csc.add_argument("--self", metavar="S1,...,S6", help="six scores 1-5 in rubric order: Storytelling, Strategy, "
                                                          "Domain, System design, Product and business, Leadership")
+    csc.add_argument("--opener", type=int, choices=range(1, 6), metavar="N",
+                     help="your blind score for the opener (the interview classic before the story), 1-5")
     csc.add_argument("--fix", help="the one habit to change tomorrow (shown on the next intro slide)")
     csc.add_argument("--skip-self", action="store_true", help="see the coach's scores without scoring yourself")
     csc.add_argument("--headline-at", metavar="M:SS", help="when your headline came, if the transcript missed it")

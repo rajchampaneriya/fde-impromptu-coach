@@ -227,6 +227,10 @@ DEFAULTS: Dict[str, Any] = {
         "stories": [],                      # Friday briefs (local only, never in the repo)
         "target_roles": [],                 # month 3: e.g. "Databricks FDE, lakehouse and agents"
         "private_names": [],                # client or employer names: flagged in transcripts, redacted for Claude
+        # Interview classics (assets/opener_bank.json): one hidden classic opens the case on these days,
+        # before the story; seconds by phase 1, 2, 3. Friday's story and question back answer 6, 7 and 10.
+        "opener": {"enabled": True, "days": ["Mon", "Tue", "Wed", "Thu"], "seconds": [90, 75, 60]},
+        "positioning": "",                  # your one-sentence positioning line (local only); classics 1, 4, 5, 8 check it
     },
     # Local speech-to-text for Case Drill (and later Weekend Stage). Audio never leaves the Mac.
     "transcription": {

@@ -4,6 +4,50 @@ description: "Release history for FDE Impromptu Coach"
 
 # Changelog
 
+## Unreleased: Interview classics in Case Drill
+
+Practises the ten questions every interview loop asks inside Case Drill, with no practice or streak of
+its own. Each answer reads from four assets the layer keeps current: a positioning line, an index of
+stories with numbers, evidence of how the learner grows, and a reason for the target company.
+
+**Added**
+
+* `assets/opener_bank.json` holds the ten probe cards: wordings, the shape of a top answer, the trap and
+  the assets each reads from. `case_classics.validate_opener_bank()` refuses a missing field, a wrong
+  slot or text that fails Unslop. New module `case_classics.py`: the bank, rotation, coverage, self
+  read-back and time to first claim.
+* Monday to Thursday one classic opens the case on its own slide after the intro, hidden until it
+  appears, asked by a receiver who gets more senior with the phase (recruiter, hiring manager, VP and
+  Chief Architect) in 90, 75 or 60 seconds. The first opener of a week is classic 1; the others rotate
+  by the export's next-drill dates in new wordings. A Saturday redo repeats the day's classic in a new
+  wording. `case.opener.enabled`, `case.opener.days` and `case.opener.seconds` set it.
+* `fde-coach case generate --classic N` swaps today's opener, or reframes Friday's story with 6 or 7,
+  and keeps the case. Classic 10 is refused: it is the Friday question back.
+* Friday's story is told as the answer to classic 6 or 7, whichever the story library covers less, and
+  its question back is the interviewer's "Do you have any questions for us?".
+* `fde-coach case score --opener N` saves a blind opener score, apart from the six dimensions, and is
+  refused once the coach's scores are visible. The coach returns an `opener` block (a score with a
+  verbatim quote, four moves, the trap check, a model answer of at most 60 words), `calibrated_self`
+  and `self_check` on classics 2 and 9 against the learner's own growth data (null, with no self-check,
+  until four sessions are blind-scored, whatever the reply says), and a positioning check
+  against `case.positioning` on classics 1, 4, 5 and 8. A move quote not in the transcript is kept as
+  missing, never a retry.
+* A Friday story also returns `probes` (the classics it can answer), kept by `fde-coach case promote`,
+  plus `questions_for_us` and `question_back_kind`.
+* The growth report and the Sunday review show story coverage, the rotation and seven opener measures;
+  readiness adds the 14-day opener average before each real interview. Scorecards gain the opener
+  section, the self read-back flag (over 40% of four-word phrases repeated from the last answer to the
+  same classic) and the questions for us. The export writes each opener as a Motivation & fit row and
+  adds the classics a story answers to `Best for`.
+* `scripts/tests/features/case_classics.feature` with one test per scenario in `test_case_classics.py`.
+
+**Changed**
+
+* The opener comes from the session, never from today's settings, so sessions recorded before this
+  release keep their slides, windows, metrics and chapters.
+* `references/case_rubric.md` says its times count from the start of the story, and documents the
+  opener and Friday blocks. `references/case_design.md` gains an *Interview classics* section.
+
 ## Unreleased: Ennico mode for impromptu
 
 Adds an opt-in Ennico slot to the daily impromptu set. It trains persuasion without pressure in Cliff

@@ -74,16 +74,17 @@ framework.
 | # | Slide | Seconds | What the learner does |
 |---|---|---|---|
 | 1 | Intro | 15 | Day, phase, domain, listener, the fix carried from the last scorecard, this week's focus |
+| 1a | Opener (Monday to Thursday) | 90 / 75 / 60 | One interview classic, seen only on its slide, asked by the receiver of the phase: headline, proof, bridge, then stop |
 | 2 | Cold brief (phase 3 only) | 120 | The case appears here; prepare in silence |
 | 3 | The story | 360 / 300 / 180 or 600 | Phase 1 shows the seven beats, phase 2 "Hook / Headline / CARE / Open loop", phase 3 nothing; a "headline by 0:30" mark on the bar; "Wrap up" 30 s before the end |
 | 3a | Interruption (from phase 2) | 30 | At a random point 90-150 s into the story ("Stop. Why should I believe that number?"); the story then resumes on its own slide |
 | 4 | Reset | 15 | Breathe; three follow-ups next |
 | 5-7 | Follow-up 1-3 | 75 each | The listener's seat (money, risk, the decision), the technical skeptic (evals, failure modes, data, scale, security, cost), people or the domain (adoption, regulation, ethics, change); "Next step, then stop" at 60 s |
-| 8 | Question back | 30 | One question to the listener that moves the decision forward |
+| 8 | Question back | 30 | One question to the listener that moves the decision forward; on Fridays the interviewer's "Do you have any questions for us?" |
 | 9 | Closing | - | The review cue and the three follow-ups |
 
-YouTube chapters: Intro, Story, Follow-up 1-3, Question back (the cold brief rides in the
-intro, the interruption in the story). `case_deck.slide_plan` is the single timeline: the
+YouTube chapters: Intro, Opener (when there is one), Story, Follow-up 1-3, Question back (the cold
+brief rides in the intro or the opener, the interruption in the story). `case_deck.slide_plan` is the single timeline: the
 recorder's length, the chapters and the speaking windows the metrics measure all come from
 it. `case.min_video_seconds` (300) is the shortest take kept without asking.
 
@@ -312,7 +313,9 @@ asked, Last drilled. `--stories` prints the Friday stories for the Stories tab.
 (auto, claude, bank), `diagram_source` (auto, claude, template), `intro_seconds`,
 `cold_brief_seconds`, `interruption_seconds`, `reset_seconds`, `follow_up_seconds`,
 `question_back_seconds`, `wrap_up_cue_seconds`, `min_video_seconds`, `open_card_when_ready`,
-`open_diagram_when_ready`, `min_weeks_per_phase`, `stories`, `target_roles`, `private_names`;
+`open_diagram_when_ready`, `min_weeks_per_phase`, `stories`, `target_roles`, `private_names`,
+`opener.enabled` (true), `opener.days` (`["Mon","Tue","Wed","Thu"]`), `opener.seconds` (`[90, 75, 60]` by
+phase), `positioning` (your one-sentence line, local only);
 `transcription.*`; `youtube.case_playlist_id`.
 
 ## Growth layer
@@ -422,9 +425,91 @@ Log a completed loop with one command:
 blind-cleared coach score from the 14 days before each loop. Stage and note values never go to
 Claude or appear in the HTML report.
 
+## Interview classics
+
+Every interview loop asks the same ten questions, and each answer reads from four assets: a
+positioning line, an index of stories with numbers, evidence of how the learner grows, and a reason
+for the target company. People fail these questions because they rehearse one script per question,
+and a script breaks on a new wording, a new listener or a follow-up. The layer practises the ten
+inside Case Drill, with no practice or streak of its own, and keeps the four assets current. The
+probe cards are `assets/opener_bank.json` (wordings, the shape of a top answer, the trap, the assets
+each reads from); `case_classics.validate_opener_bank()` checks them.
+
+| Classic | Where it is practised | Reads from |
+|---|---|---|
+| 1 Tell us a bit about yourself | the opener, first of every week | positioning line, evidence index |
+| 2 Strengths and weaknesses | the opener | self-evidence |
+| 3 Why do you want to work here? | the opener | target reason, evidence index |
+| 4 Where do you see yourself in 5 years? | the opener | positioning line, self-evidence |
+| 5 Why should we hire you? | the opener | evidence index, target reason |
+| 6 A challenge at work and how you dealt with it | the Friday story | evidence index |
+| 7 Greatest professional achievement | the Friday story | evidence index |
+| 8 Why are you leaving your current job? | the opener | positioning line, target reason |
+| 9 How do you handle stress and pressure? | the opener | self-evidence, evidence index |
+| 10 Do you have any questions for us? | the Friday question back | target reason |
+
+* **The opener.** Monday to Thursday (`case.opener.days`) one classic opens the case on its own slide,
+  after the intro and before the cold brief and the story, hidden until it appears. The receiver gets
+  more senior with the phase (a recruiter who checks fit and a clear story, a hiring manager who
+  checks proof, a VP with a Chief Architect who check judgment and range) and the clock tightens (90,
+  75, 60 seconds). Phase 1 shows the headline, proof and bridge shape, phase 2 three cue words,
+  phase 3 nothing. Classics 3, 4, 5 and 8 name the target role when one is known (today's brief, the
+  month-3 role, else the first of `case.target_roles`).
+* **Rotation.** The first opener of a week is always classic 1. The other opener days pick from 2, 3,
+  4, 5, 8 and 9 by the earliest next-drill date, from the export's spacing table (`NEXT_DRILL_DAYS`:
+  a rating of 1 comes back in 2 days, a 5 in 30, an unrated one in 7), never the classic of the last
+  opener. Each repetition uses the next wording. A Saturday redo repeats that day's classic in a
+  wording not used that week. `fde-coach case generate --classic N` swaps today's opener (or reframes
+  Friday's story with 6 or 7) and keeps the case.
+* **The timeline.** The opener slide comes from the session (`session["opener"]`), never from today's
+  settings, so a session recorded before it keeps its windows, metrics and chapters.
+* **Scoring.** The opener is scored beside the case, never inside the six dimensions, so trends,
+  quadrants and gates do not move. The learner scores it blind (`--opener N`, with or before the six;
+  refused once the coach's are visible). The coach returns an `opener` block: a score with a verbatim
+  quote, four moves (answer first, proof with a number, fits the receiver, bridge), the trap check and
+  a model answer of at most 60 words (headline, proof, bridge). A move or trap quote that is not in
+  the transcript is kept as missing, never a retry. The session stores a compact summary in
+  `coach.opener`.
+* **Code metrics.** Time to first claim (from the opener slide to the end of the first sentence, less
+  reading time at four words a second; target 10 s or less in 4 of 5), a hedged opening (the same
+  hedge list), and self read-back: the share of four-word phrases, after the first sentence, repeated
+  from the last answer to the same classic (flagged over 40%; the first sentence is exempt so a
+  stable positioning line can repeat). None of them enter the story, filler or pressure numbers.
+* **Friday.** The story is told as the answer to classic 6 or 7, whichever the story library covers
+  less (fewer stories averaging 4 or more, then fewer stories; a tie alternates). Its question back is
+  the interviewer's "Do you have any questions for us?": the coach names the kind of question (their
+  problem, how they decide, the open objection, or none) and writes one good question of each kind.
+* **The evidence index.** For a Friday story the coach also returns `probes`, the classics it can
+  answer (from 1, 2, 5, 6, 7 and 9). `fde-coach case promote` keeps them in the library. The growth
+  report and the Sunday review show the coverage table: each of those classics with its strongest
+  promoted story (date, the coach's `best_for` label and its average) or "no story yet". Briefs never
+  appear.
+* **Self-evidence.** The growth report holds three facts from blind-cleared data: a strength with
+  proof (the top known or hidden strength and a transcript quote), an honest weakness (the top growth
+  area, its drill, its watch metric and trend) and pressure evidence (thinking time, freezes and the
+  pressure filler delta, with trends). On classics 2 and 9 the coach gets these as labels and numbers
+  and checks `calibrated_self`: a hit when what the learner named matches the data, or comes with a
+  practice and a measured trend; null with fewer than four paired sessions. A mismatch reads "You
+  named X. Your data shows Y."
+* **Positioning.** `case.positioning` (local config) is the learner's one-sentence line. On classics
+  1, 4, 5 and 8 the coach says whether the answer agrees with it.
+* **Measures.** `fde-coach case growth` shows the rotation (times asked, last rating, when each comes
+  back) and seven measures: time to first claim, trap avoided (80% of the last 10), opener calibration
+  (0.75 or less over the last 6), calibrated self (4 of the last 5), positioning agreement (4 of the
+  last 5), self read-back (under 40%) and story coverage. Real interview readiness adds the 14-day
+  opener average before each loop. Treat every threshold as a starting point; recalibrate after 20
+  openers.
+* **Export.** Each opener is one Questions row in `Motivation & fit`, merged by classic across
+  wordings, with the coach's model answer headline first. The Stories tab's `Best for` adds the
+  classics a story answers.
+* **Privacy.** Openers are about the learner's real career. Names in `case.private_names` are flagged
+  and redacted before the coach sees a transcript, `case.positioning` stays in local config, and the
+  coverage table carries labels and scores only.
+
 ## Files
 
-`assets/case_bank.json` (the offline bank), `case.py` (bank, spine, phases, domains,
+`assets/case_bank.json` (the offline bank), `assets/opener_bank.json` (the ten interview classics),
+`case_classics.py` (probe cards, rotation, coverage, self read-back), `case.py` (bank, spine, phases, domains,
 generation), `case_deck.py` (deck, timeline, chapters, windows), `case_card.py` (case card and
 `.drawio` problem-space map), `case_session.py` (spec, YouTube description, public API),
 `transcribe.py`, state in `~/FDE-Impromptu/state/case.json`, pages and `.drawio` maps in
