@@ -4,6 +4,29 @@ description: "Release history for FDE Impromptu Coach"
 
 # Changelog
 
+## Unreleased: GitHub Copilot Agent Skills support
+
+Links and checks all seven practice skills for GitHub Copilot alongside Claude Code, and adapts skill
+routing instructions so every slash command works across workspaces in both agents.
+
+**Added**
+
+* `fde-impromptu-coach/link_skills.sh` now links, checks and removes all seven skills in both
+  `~/.copilot/skills` and `~/.claude/skills`. `COPILOT_SKILLS_DIR` overrides the GitHub Copilot skills
+  folder for tests.
+* `fde-coach doctor` reports a separate *GitHub Copilot skills* check line alongside *Claude Code
+  skills*, using `config.copilot_skills_dir()` and `config.missing_copilot_skills()`.
+* BDD scenario in `scripts/tests/features/skill_routing.feature` and matching test in
+  `test_skill_routing.py` covering personal skill linking, `--check`, `fde-coach doctor` and `--remove`
+  for GitHub Copilot.
+
+**Changed**
+
+* Adapted `SKILL.md` files, `AGENTS.md`, `README.md`, `install.sh`, `uninstall.sh` and
+  `references/troubleshooting.md` for GitHub Copilot and Claude Code, including cross-workspace
+  reference paths under `~/FDE-Impromptu/src/` and slash-command argument handling when `$ARGUMENTS` is
+  not expanded.
+
 ## Unreleased: Interview classics in Case Drill
 
 Practises the ten questions every interview loop asks inside Case Drill, with no practice or streak of

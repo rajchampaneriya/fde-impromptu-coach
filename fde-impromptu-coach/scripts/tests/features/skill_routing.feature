@@ -1,9 +1,10 @@
-Feature: Every practice is one command away in Claude Code
-  The learner types /impromptu, /pronunciation, /legato, /stage, /case or /fde-learn, or just
+Feature: Every practice is one command away in GitHub Copilot and Claude Code
+  The learner types /impromptu, /pronunciation, /legato, /stage, /case or /fde-learn, or
   says what they want ("start lagato", "how should I have answered?"), and
-  Claude Code runs the right fde-coach command. Claude Code finds a skill only
-  at ~/.claude/skills/<name>/SKILL.md and reads its name and description on
-  every turn; the rest of the skill loads when it is used.
+  GitHub Copilot or Claude Code runs the right fde-coach command. Personal skills live
+  at ~/.copilot/skills/<name>/SKILL.md for GitHub Copilot and ~/.claude/skills/<name>/SKILL.md
+  for Claude Code; each agent reads the name and description at startup and loads the rest of
+  the skill when it is used.
 
   Scenario: Each practice has its own slash command
     Given the skills in this repo
@@ -86,3 +87,10 @@ Feature: Every practice is one command away in Claude Code
     Given the learner asks about blind spots or a real interview result
     When the case skill's commands are parsed
     Then growth and both interview outcomes map to valid Case Drill commands
+
+  Scenario: The installer and the doctor also cover GitHub Copilot personal skills
+    Given empty Claude Code and GitHub Copilot skills folders
+    When link_skills.sh runs across both folders
+    Then every skill is linked in both folders and --check reports both as linked
+    And when a skill is missing from the GitHub Copilot skills folder, fde-coach doctor reports it
+    And link_skills.sh --remove cleans up this clone's links from both folders

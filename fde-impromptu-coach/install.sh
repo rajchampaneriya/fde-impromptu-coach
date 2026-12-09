@@ -80,11 +80,12 @@ FDE_COACH_HOME="$DATA_DIR" "$VENV/bin/python" "$SRC_DIR/scripts/fde_coach.py" se
 mkdir -p "$HOME/.local/bin"
 ln -sf "$DATA_DIR/bin/fde-coach" "$HOME/.local/bin/fde-coach"
 
-# Claude Code finds a skill only at ~/.claude/skills/<name>/SKILL.md. Link all seven skills of this repo
-# (this one, fde-learn and the one-practice skills impromptu, pronunciation, legato, stage, case) so
-# /impromptu, /pronunciation, /legato, /stage, /case and /fde-learn work in every session. Never overwrites a
-# real folder.
-say "Linking the Claude Code skills into ~/.claude/skills"
+# GitHub Copilot reads personal skills from ~/.copilot/skills/<name>/SKILL.md and Claude Code from
+# ~/.claude/skills/<name>/SKILL.md. Link all seven skills of this repo (this one, fde-learn and the
+# one-practice skills impromptu, pronunciation, legato, stage, case) into both folders so
+# /impromptu, /pronunciation, /legato, /stage, /case and /fde-learn work in every session. Never
+# overwrites a real folder.
+say "Linking Agent Skills into ~/.claude/skills and ~/.copilot/skills"
 if ! bash "$SKILL_DIR/link_skills.sh"; then
   echo "Warning: some skills could not be linked (see above). Fix it, then run: bash \"$SKILL_DIR/link_skills.sh\""
 fi
@@ -105,8 +106,8 @@ Next steps
                               (it offers pronunciation and legato practice afterwards)
   5. Browse the reading passages (public-domain books): $DATA_DIR/bin/fde-coach library list
   6. Daily learning track (06:00 topic drop): $DATA_DIR/bin/fde-coach learn init --repo ~/Code/continuous-learning
-  7. In Claude Code: /impromptu, /pronunciation, /legato, /stage, /case, /fde-learn (add status, history, ...),
-     or just say "start legato". Start a new Claude Code session if one was already open.
+  7. In GitHub Copilot or Claude Code: /impromptu, /pronunciation, /legato, /stage, /case, /fde-learn
+     (add status, history, ...), or say "start legato". Reload the window or start a new session if one was open.
 
 Tip: add ~/.local/bin to your PATH to type just 'fde-coach'.
 MSG

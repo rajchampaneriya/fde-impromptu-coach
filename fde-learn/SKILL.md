@@ -53,11 +53,12 @@ Everything runs through the FDE Impromptu Coach CLI: `~/FDE-Impromptu/bin/fde-co
    model: a free bigger local model is fine; a paid API only after they have set a hard monthly spending cap,
    written the cost estimate and done the free dry run (the notebook enforces the order). Keys live in `.env`,
    never in a notebook. Never suggest paid courses.
-9. **Unslop before presenting.** Before you show the learner any text you wrote for them (topic
-   summaries, hints, maths explanations, article coaching notes), run the pass in
-   `fde-impromptu-coach/references/unslop.md`: scan for each numbered pattern, rewrite the
-   violations, preserve meaning and tone. Their "In my words" answers and article drafts are
-   their own English practice: only the grammar and clarity fixes rule 5 allows, never a rewrite.
+9. **Unslop before presenting.** Before you show the learner any text you wrote for them, such as topic
+   summaries, hints, maths explanations or article coaching notes, run the pass in
+   `fde-impromptu-coach/references/unslop.md`, also installed at `~/FDE-Impromptu/src/references/unslop.md`:
+   scan for each numbered pattern, rewrite the violations, preserve meaning and tone. Their "In my words"
+   answers and article drafts are their own English practice: only the grammar and clarity fixes rule 5
+   allows, never a rewrite.
 
 ## What the user says → what to do
 
@@ -83,13 +84,15 @@ Everything runs through the FDE Impromptu Coach CLI: `~/FDE-Impromptu/bin/fde-co
 
 ## /fde-learn arguments
 
-Slash arguments: `$ARGUMENTS`. Empty or `today` → the "What's today's topic?" row above; `hint` → "I'm stuck";
-`check` → "Check my work"; `ship <link>` → "Ship it" with that YouTube link; `article <link>` → "The article is
-live"; `next`, `status`, `pause <YYYY-MM-DD>` → their rows. Anything else: read it as the user's words.
+Arguments come from the words after `/fde-learn`, or `$ARGUMENTS` when expanded. Empty or `today` maps to the
+"What's today's topic?" row above; `hint` maps to "I'm stuck"; `check` maps to "Check my work"; `ship <link>` maps to
+"Ship it" with that YouTube link; `article <link>` maps to "The article is live"; `next`, `status` and
+`pause <YYYY-MM-DD>` map to their rows. Read anything else as the user's words.
 
 ## Setup (once)
 
-1. FDE Impromptu Coach installed (`bash fde-impromptu-coach/install.sh`; it also links this skill).
+1. FDE Impromptu Coach installed (`bash fde-impromptu-coach/install.sh`; it also links this skill into
+   `~/.copilot/skills` and `~/.claude/skills`).
 2. A local clone of the public learning repo **outside** Documents/Desktop/Downloads (macOS blocks background
    jobs there), for example `git clone https://github.com/<you>/continuous-learning ~/Code/continuous-learning`.
    `git push` must work without a password prompt (GitHub Desktop, `gh auth setup-git`, or an SSH key).

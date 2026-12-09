@@ -184,8 +184,8 @@ def daily(ctx: Ctx, from_reminder: bool = False) -> Dict[str, Any]:
         title = reminder_title(date)
         macos.reminders_prune(rem.get("reminders_list", "FDE Practice"), TAG, title)
         h, m = parse_hhmm(rem.get("reminders_app_due_time", "07:00"))
-        body = (f"{TAG} Double-click 'Start Practice' in ~/FDE-Impromptu (or tell Claude Code: start my FDE "
-                "practice). Completes automatically when the video is saved.")
+        body = (f"{TAG} Double-click 'Start Practice' in ~/FDE-Impromptu, or tell GitHub Copilot or Claude Code: "
+                "start my FDE practice. Completes automatically when the video is saved.")
         macos.reminders_create(rem.get("reminders_list", "FDE Practice"), title, body, h, m)
     calendar_sync_safe(ctx)
 

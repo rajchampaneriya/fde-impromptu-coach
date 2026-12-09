@@ -14,8 +14,8 @@ camera) and a first-principles learning track (FDE Learn). Two layers:
   the learner's data lives in `~/FDE-Impromptu/`.
   If the CLI is missing, nothing is installed yet: see *Install* in `fde-impromptu-coach/SKILL.md`.
 - **The skills** turn what the learner says into the right `fde-coach` command. Each is linked into
-  `~/.claude/skills/<name>/` by `fde-impromptu-coach/link_skills.sh`, so they work in every Claude Code session,
-  not only in this repo.
+  `~/.copilot/skills/<name>/` and `~/.claude/skills/<name>/` by `fde-impromptu-coach/link_skills.sh`, so they work in
+  every GitHub Copilot and Claude Code session, not only in this repo.
 
 ## Skills and slash commands
 
@@ -68,7 +68,7 @@ Match on meaning, not spelling: the learner often types "lagato", "pronounciatio
 | "add a book" | `fde-impromptu-coach` | `fde-coach library import-gutenberg <ebook number>` |
 | "remind me at 6:15" | `fde-impromptu-coach` | `fde-coach config --set daily_time=06:15` |
 | "only impromptu when I need it" | `fde-impromptu-coach` | `fde-coach config --set daily_enabled=false` (`fde-coach session --detach` still works) |
-| "something's broken", "/legato does nothing" | `fde-impromptu-coach` | `fde-coach doctor` (the *Claude Code skills* line), then `bash <clone>/fde-impromptu-coach/link_skills.sh` |
+| "something's broken", "/legato does nothing" | `fde-impromptu-coach` | `fde-coach doctor` (the *GitHub Copilot skills* and *Claude Code skills* lines), then `bash <clone>/fde-impromptu-coach/link_skills.sh` |
 
 When the learner names no practice ("let's practise"), start impromptu: it is first in the morning chain
 (impromptu 05:30 → pronunciation 05:45 → legato 06:00) and offers the other two when it ends. Weekend Stage is
@@ -116,7 +116,7 @@ skills/impromptu|pronunciation|legato|stage|case/SKILL.md   one-practice entry p
 fde-impromptu-coach/            umbrella skill + the runtime
   SKILL.md                      full intent table, daily flow, install
   install.sh, uninstall.sh      install (venv, launchd, permissions, skill links) / remove
-  link_skills.sh                links all six skills into ~/.claude/skills (--check, --remove)
+  link_skills.sh                links all seven skills into ~/.copilot/skills and ~/.claude/skills (--check, --remove)
   scripts/fde_coach.py          the CLI (build_parser() lists every command)
   scripts/fdecoach/             modules (app, questions, deck, answers, pronounce*, legato*, stage*, case*, library, learn, ...)
   scripts/tests/                unittest suite + features/*.feature (BDD scenarios)
@@ -134,7 +134,7 @@ fde-learn/                      the learning-track skill (SKILL.md, references/c
 - **BDD first.** A behaviour change starts as a scenario in `scripts/tests/features/*.feature`, with exactly one
   Given / When / Then test named after it; the sync test fails when the two drift apart.
 - **Skills.** Frontmatter must parse as YAML: a colon followed by a space inside an unquoted `description`
-  breaks it, and Claude Code then loads the skill with no description, so it never triggers. Keep each
+  breaks it, and GitHub Copilot or Claude Code then loads the skill with no description, so it never triggers. Keep each
   description under 1024 characters with the practice's name in the first sentence, and every `fde-coach`
   command a skill names must parse (`test_skill_routing.py` checks all of this).
 - **Adding a skill.** Create `skills/<name>/SKILL.md`, then add it to `SKILLS` in `link_skills.sh`,

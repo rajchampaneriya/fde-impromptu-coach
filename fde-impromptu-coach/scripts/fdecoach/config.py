@@ -23,9 +23,11 @@ ENTRY_SCRIPT = SCRIPTS_DIR / "fde_coach.py"
 APP_NAME = "FDE Impromptu Coach"
 TAG = "[fde-impromptu-coach]"
 
-# The repo's Claude Code skills. Claude Code finds a skill only at ~/.claude/skills/<name>/SKILL.md;
-# link_skills.sh links each of these there. Keep this, link_skills.sh and AGENTS.md in sync (the tests check).
+# The repo's Agent Skills. Personal skills live at ~/.claude/skills/<name>/SKILL.md for Claude Code
+# and ~/.copilot/skills/<name>/SKILL.md for GitHub Copilot; link_skills.sh links each of these into
+# both folders. Keep this, link_skills.sh and AGENTS.md in sync (the tests check).
 CLAUDE_SKILLS = ("fde-impromptu-coach", "fde-learn", "impromptu", "pronunciation", "legato", "stage", "case")
+AGENT_SKILLS = CLAUDE_SKILLS
 
 
 def claude_skills_dir() -> Path:
@@ -33,10 +35,24 @@ def claude_skills_dir() -> Path:
     return Path(os.environ.get("CLAUDE_SKILLS_DIR") or Path.home() / ".claude" / "skills").expanduser()
 
 
+def copilot_skills_dir() -> Path:
+    """Where GitHub Copilot looks for personal skills (COPILOT_SKILLS_DIR overrides it, for tests)."""
+    return Path(os.environ.get("COPILOT_SKILLS_DIR") or Path.home() / ".copilot" / "skills").expanduser()
+
+
+def missing_skills(skills_dir: Path) -> list:
+    """Names from AGENT_SKILLS that lack <skills_dir>/<name>/SKILL.md."""
+    return [n for n in AGENT_SKILLS if not (skills_dir / n / "SKILL.md").is_file()]
+
+
 def missing_claude_skills(skills_dir: "Path | None" = None) -> list:
     """Names from CLAUDE_SKILLS that Claude Code cannot find (no <dir>/<name>/SKILL.md)."""
-    d = skills_dir or claude_skills_dir()
-    return [n for n in CLAUDE_SKILLS if not (d / n / "SKILL.md").is_file()]
+    return missing_skills(skills_dir or claude_skills_dir())
+
+
+def missing_copilot_skills(skills_dir: "Path | None" = None) -> list:
+    """Names from AGENT_SKILLS that GitHub Copilot cannot find (no <dir>/<name>/SKILL.md)."""
+    return missing_skills(skills_dir or copilot_skills_dir())
 
 
 _UNSLOP_TEXT: "str | None" = None
