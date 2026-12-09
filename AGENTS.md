@@ -21,7 +21,7 @@ camera) and a first-principles learning track (FDE Learn). Two layers:
 
 | Skill | Slash command | For | First command |
 |---|---|---|---|
-| `impromptu` | `/impromptu [start\|status\|answers\|headlines\|harder\|easier\|brief <topic>\|history]` | 5 surprise on-camera questions (exec slots), then the exec answer key | `fde-coach session --detach` |
+| `impromptu` | `/impromptu [start\|status\|answers\|headlines\|harder\|easier\|brief <topic>\|history]` | 5 surprise on-camera questions (exec slots, an optional Ennico slot), then the exec answer key | `fde-coach session --detach` |
 | `pronunciation` | `/pronunciation [start\|status\|history\|words\|add <word>\|passage <id>]` | Pen method on hard words and a public-domain passage | `fde-coach pronounce session --detach` |
 | `legato` | `/legato [start\|status\|history\|passage <id>\|themes <theme>]` | Smooth, connected speech, then a 45-second impromptu response | `fde-coach legato session --detach` |
 | `stage` | `/stage [start\|prep\|status\|history\|segment <M:SS> <M:SS>\|talks\|upload]` | Weekend Stage: one TED talk a weekend, studied, then three takes on camera | `fde-coach stage session --detach` |
@@ -42,6 +42,7 @@ Match on meaning, not spelling: the learner often types "lagato", "pronounciatio
 | "say it back", "my one-breath lines" | `impromptu` | `fde-coach answers --index --open` |
 | "too easy" / "too hard" | `impromptu` | `fde-coach level --up` / `fde-coach level --down`, then `fde-coach generate --replace` if not recorded |
 | "make today about healthcare / a CISO" | `impromptu` | `fde-coach generate --replace --brief "healthcare, CISO audience"` |
+| "Ennico mode", "speak like Cliff Ennico", "persuade without pressure" | `impromptu` | `fde-coach config --set ennico_mode.enabled=true`, then `fde-coach generate --replace` if not recorded |
 | "pronunciation", "pen method", "clearer speech" | `pronunciation` | `fde-coach pronounce session --detach` |
 | "add the hard word *entrepreneur*" | `pronunciation` | `fde-coach pronounce words --add entrepreneur` |
 | "legato", "connected speech", "linking", "less choppy", "smoother" | `legato` | `fde-coach legato session --detach` |

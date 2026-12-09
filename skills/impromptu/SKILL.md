@@ -1,6 +1,6 @@
 ---
 name: impromptu
-description: Impromptu speaking practice from FDE Impromptu Coach - five surprise questions answered on camera (exec slots with a 25-second headline window), then the exec answer key to practise the correct response. Use when the user types /impromptu or says impromptu (also misspelt "impromptue", "impromtu"), impromptu response practice, start or record my practice, today's questions, did I practise, my streak, how should I have answered, model or exec answers, say it back, my one-breath headlines, too easy or too hard. Runs the fde-coach CLI on macOS. Pronunciation and legato have their own skills.
+description: Impromptu speaking practice from FDE Impromptu Coach - five surprise questions answered on camera (exec slots with a 25-second headline window), then the exec answer key to practise the correct response. Use when the user types /impromptu or says impromptu (also misspelt "impromptue", "impromtu"), impromptu response practice, start or record my practice, today's questions, did I practise, my streak, how should I have answered, model or exec answers, say it back, my one-breath headlines, too easy or too hard, Ennico mode or speak like Cliff Ennico. Runs the fde-coach CLI on macOS. Pronunciation and legato have their own skills.
 argument-hint: "[start | status | answers | headlines | harder | easier | brief <topic> | history]"
 compatibility: macOS with FDE Impromptu Coach installed (the fde-coach CLI).
 ---
@@ -28,6 +28,7 @@ user's own words. Take the first row that fits.
 | `say it back`, `headlines`, "all my one-breath lines" | `fde-coach answers --index --open` | Every day's one-breath lines on one page. |
 | `harder` / `easier`, "too easy" / "too hard" | `fde-coach level --up` or `fde-coach level --down`, then `fde-coach generate --replace` if today is not recorded | The new categories and difficulty only. |
 | `brief <topic>`, "make today about healthcare" | `fde-coach generate --replace --brief "<topic>"` | Categories and difficulty only. |
+| `ennico`, "Ennico mode", "speak like Cliff Ennico", "persuade without pressure" | `fde-coach config --set ennico_mode.enabled=true`, then `fde-coach generate --replace` if today is not recorded | One slot a day becomes an Ennico slot: Ask, Fear or passion, Fix, After, Verdict, for a listener who is not an executive. The answer key adds the Ennico answer and six checks (`references/ennico_design.md`). `ennico_mode.enabled=false` turns it off. |
 | `history` | `fde-coach history` | |
 | `open`, "show me the deck" | `fde-coach open` | The thumbnail pane stays collapsed. |
 | "I recorded it on my phone" | `fde-coach complete --video <path>` (or `fde-coach complete --no-video`) | The day counts. |

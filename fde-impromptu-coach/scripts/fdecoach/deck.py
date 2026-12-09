@@ -31,6 +31,8 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Emu, Inches, Pt
 
+from .ennico import CHECKS as ENNICO_CHECKS, FORMAT as ENNICO_FORMAT
+
 FONT = "Calibri"
 NAVY = RGBColor(0x0B, 0x25, 0x45)
 BLUE = RGBColor(0x1F, 0x5F, 0xBF)
@@ -334,7 +336,9 @@ def _question_slide(prs, q: Dict[str, Any], idx: int, total: int, level: int, cf
     s = prs.slides.add_slide(prs.slide_layouts[6])
     _background(s)
     ec = cfg.get("exec_mode") or {}
+    nc = cfg.get("ennico_mode") or {}
     is_exec = bool(q.get("exec"))
+    is_ennico = q.get("format") == ENNICO_FORMAT and not is_exec
     secs = headline_seconds(cfg) if is_exec else int(cfg.get("seconds_per_question", 60))
     _text(s, MARGIN, 0.7, 8.6, 0.35, [
         (f"QUESTION {idx} OF {total}", {"size": 14, "bold": True, "color": BLUE, "spacing": 150}),
@@ -356,6 +360,9 @@ def _question_slide(prs, q: Dict[str, Any], idx: int, total: int, level: int, cf
     if is_exec and ec.get("show_shape_hint", True):
         _text(s, MARGIN, 5.62, 9.0, 0.32, [("Shape:  " + q.get("framework", ""), {"size": 14, "color": GRAY})],
               name="Exec shape hint")
+    elif is_ennico and nc.get("show_shape_hint", True):
+        _text(s, MARGIN, 5.62, 9.0, 0.32, [("Ennico shape:  " + q.get("framework", ""), {"size": 14, "color": GRAY})],
+              name="Ennico shape hint")
     elif level <= int(cfg.get("show_framework_hint_until_level", 2)):
         _text(s, MARGIN, 5.62, 7.6, 0.32, [("Try:  " + q.get("framework", ""), {"size": 13, "color": GRAY_LIGHT})],
               name="Framework hint")
@@ -366,6 +373,8 @@ def _question_slide(prs, q: Dict[str, Any], idx: int, total: int, level: int, cf
                  else f"Headline window \u00b7 {secs} seconds")
     else:
         cue_at, cue_text = int(cfg.get("wrap_up_cue_seconds", 45)), "Wrap up"
+        if is_ennico:
+            cue_text = str(nc.get("wrap_up_cue") or cue_text)
         label = f"Read for {read}s — then answer" if read > 0 else ""
     effects = _timer(s, secs, ticks=True, label=label,
                      cue=(cue_at, cue_text) if 0 < cue_at < secs else None, start_delay=read)
@@ -381,11 +390,14 @@ def _question_slide(prs, q: Dict[str, Any], idx: int, total: int, level: int, cf
     notes += [
         "",
         f"What a strong answer does: {q.get('coach_note', '')}",
-        f"{'Exec shape' if is_exec else 'Framework'}: {q.get('framework', '')}",
+        f"{'Exec shape' if is_exec else 'Ennico shape' if is_ennico else 'Framework'}: {q.get('framework', '')}",
         "",
-        "Self-review when you watch the video:",
+        "Self-review when you watch the video:" if not is_ennico else
+        "Self-review when you watch the video, 0 to 2 for each Ennico check:",
     ]
-    if is_exec:
+    if is_ennico:
+        notes += [f"[ ] {check}" for check in ENNICO_CHECKS]
+    elif is_exec:
         notes += [
             "[ ] The outcome (what has to happen, or has happened) in the first sentence",
             "[ ] Why it matters in their terms, not how it works",
