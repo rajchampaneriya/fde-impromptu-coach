@@ -109,6 +109,18 @@ DEFAULTS: Dict[str, Any] = {
         "words_per_minute": 150,
         "max_attempts": 6,
     },
+    # Ennico mode (off until the learner turns it on): slots that train persuasion without
+    # pressure in Cliff Ennico's shape, Ask -> Fear or passion -> Fix -> After -> Verdict.
+    # Ennico slots go to listeners who can say no but are not executives or account leaders
+    # (those keep the headline window). Rubric and design: references/ennico_design.md.
+    "ennico_mode": {
+        "enabled": False,
+        "focus_slots": 1,                   # how many of the five slots become Ennico slots
+        "show_shape_hint": True,            # the Ennico shape on Ennico slides at every level
+        "wrap_up_cue": "Land the verdict",  # replaces "Wrap up" on Ennico slides
+        "answer_min_words": 45,             # the Ennico answer in the answer key
+        "answer_max_words": 130,
+    },
     "daily_time": "05:30",
     # false: the impromptu practice runs on demand only (fde-coach session); the 05:30 run, its
     # reminders and its missed-practice alerts stop. The other practices keep their own schedules.

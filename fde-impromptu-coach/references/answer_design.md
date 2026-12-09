@@ -53,6 +53,36 @@ can read it, say it back, and build the habit.
 - No markdown inside strings, no angle brackets, no lists inside `answer`
   texts.
 
+## Ennico slots (questions with format `ennico`)
+
+A slot marked "write `ennico`" gets the full ladder above plus `ennico`: the
+same moment as a 60-second answer in Cliff Ennico's shape, which persuades
+without pressure. Write 5 or 6 short spoken sentences, each tagged with its
+move, 45–130 words in total:
+
+- `question`: one question about the listener's world that gets them thinking
+  about the fear or passion. It ends with a question mark.
+- `fear`: the fear or passion this listener has and you can fix, in their words.
+- `story` (optional): one client story in a sentence or two, with a number.
+- `fix`: how you fix it, with no jargon this listener would not use.
+- `after`: the better day once it is fixed, as a picture they can see.
+- `verdict`: one short line that ends it, 12 words at most.
+
+The first move is `question`, the last is `verdict`, and each move appears once.
+One light, dry aside is welcome where it fits, never at the listener's expense.
+No false urgency and no invented numbers. For an Ennico slot the item also has:
+
+```json
+"ennico": [
+  {"move": "question", "text": "When did a mis-pick last cost you the evening truck?"},
+  {"move": "fear", "text": "I'd guess the worry is your team taking the blame for the scanner's mistakes."},
+  {"move": "story", "text": "A depot in Leeds cut mis-picks by a third in its first month."},
+  {"move": "fix", "text": "The pick list flags a wrong shelf before the box is sealed, and your team keeps the final say."},
+  {"move": "after", "text": "Picture eight o'clock: the truck leaves full and on time, and everyone goes home."},
+  {"move": "verdict", "text": "Same team, fewer late nights."}
+]
+```
+
 ## Output schema (exactly this JSON, nothing else)
 
 ```json

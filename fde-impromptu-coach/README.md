@@ -202,6 +202,7 @@ at or before `event_time`. Turn the feature off with
 | See how you should have answered | `fde-coach answers --open` (after recording; opens by itself when the practice chain ends) |
 | Revise every one-breath line | `fde-coach answers --index --open` |
 | More (or fewer) exec slides | `fde-coach config --set exec_mode.focus_slots=3` (default 2; `exec_mode.enabled=false` turns exec slides off) |
+| Practise persuading like Cliff Ennico | `fde-coach config --set ennico_mode.enabled=true` (one Ennico slot a day; `ennico_mode.enabled=false` turns it off) |
 | Steer today's topic | ask Claude Code: "make today's FDE questions about a hospital rollout", or `fde-coach generate --replace --brief "hospital rollout"` |
 | Tell the coach about yourself | `fde-coach config --set 'learner_context=Backend engineer moving into FDE roles at AI companies; I ramble when challenged'` |
 | Change the time | `fde-coach config --set daily_time=06:15` |
@@ -228,6 +229,15 @@ leader) give you a 25-second **headline window** with the shape on screen
 cue at 0:20. Then the listener replies on its own slide: *"Thanks, that's all I
 needed."* (say "great" and stop: 10 seconds of silence is the skill), *"What's
 the biggest risk?"* (20 seconds) or *"What do you need from me?"* (15 seconds).
+
+**Ennico slides** (off until you turn on `ennico_mode`; one a day) train
+persuasion without pressure for a listener who can say no but is not an
+executive: a shift lead, a procurement manager, a peer team's tech lead. The
+shape on screen is *Ask → Fear or passion → Fix → After → Verdict*, and the cue
+at 0:45 reads **Land the verdict**. Open with a question about their world, name
+the fear or passion you can fix, show the fix and the better day after, then end
+on one short line. The answer key adds the Ennico answer to that card and six
+checks to score your take, 0 to 2 each (`references/ennico_design.md`).
 
 After recording, the **exec answer key** opens in your browser once your
 practices are done: for every question, the one-breath headline, the 25-second

@@ -88,6 +88,29 @@ account executive", "Customer's head of support") and `cares` (what this
 listener cares about in this moment, 3–10 words, lower case: "the renewal date
 and what could slip").
 
+## Ennico slots (format `ennico`)
+
+A slot marked "format `ennico`" trains persuasion without pressure in Cliff
+Ennico's shape: **Ask → Fear or passion → Fix → After → Verdict**. People act
+on a fear or a passion. The strong answer opens with a question about the
+listener's world, names the fear or passion this listener has, shows the fix,
+paints the better day after and ends on a one-line verdict.
+
+- Write format `ennico` for that slot, and only for slots marked with it.
+- The listener can say no and has something at stake: a frontline lead, a
+  manager, procurement, legal, the learner's own team, a peer team's tech lead
+  or an interviewer. Never an executive or an account leader. Those listeners
+  keep the headline window.
+- Put the fear or passion in the situation without naming the answer: a missed
+  cut-off, an audit, the night pager, a team nobody consulted.
+- The last sentence asks for persuasion, not a report: "Win her over.",
+  "Persuade him to keep it.", "Make the case."
+- Constraints that fit: "Open with a question about their world, not yours.",
+  "Tell one client story in under 20 seconds.", "End on a one-line verdict,
+  then stop.", "Include one specific number or metric."
+- The `coach_note` walks the shape for this question: the question to open
+  with, the fear or passion to name and the verdict to land.
+
 ## Competencies (category ids)
 
 - `exec_comm` — Executive communication

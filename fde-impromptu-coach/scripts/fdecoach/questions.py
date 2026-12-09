@@ -16,6 +16,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from . import ennico
 from .config import ASSETS_DIR, REFERENCES_DIR, Paths, unslop_section
 from .state import History, Runtime, difficulty_curve, level_for
 
@@ -66,6 +67,23 @@ def exec_audiences(cfg: Dict[str, Any]) -> List[str]:
     if not ec.get("enabled", True):
         return []
     return [a for a in ec.get("audiences", ["exec", "account_leader"]) if a in audiences()]
+
+
+ENNICO = ennico.FORMAT  # the format of an Ennico slot: Ask -> Fear or passion -> Fix -> After -> Verdict
+
+
+def ennico_cfg(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    return cfg.get("ennico_mode") or {}
+
+
+def ennico_on(cfg: Dict[str, Any]) -> bool:
+    """Ennico slots are planned only once the learner turns the mode on (references/ennico_design.md)."""
+    ec = ennico_cfg(cfg)
+    return bool(ec.get("enabled", False)) and int(ec.get("focus_slots", 0) or 0) > 0 and ENNICO in frameworks()
+
+
+def is_ennico(q: Dict[str, Any]) -> bool:
+    return q.get("format") == ENNICO
 
 
 _EXEC_RE = re.compile(r"\b(CEO|CFO|COO|CIO|CTO|CISO|CRO|CMO|VP|SVP|EVP|board|executive|sponsor|chief|president|"
@@ -143,6 +161,7 @@ def plan_slots(history: History, runtime: Runtime, cfg: Dict[str, Any], date: dt
     curve = difficulty_curve(level, n)
     slots = [{"slot": i + 1, "category": c, "difficulty": d} for i, (c, d) in enumerate(zip(chosen, curve))]
     _assign_audiences(slots, history, cfg, date)
+    _assign_ennico(slots, history, cfg, date)
     return {"level": level, "slots": slots}
 
 
@@ -171,6 +190,26 @@ def _assign_audiences(slots: List[Dict[str, Any]], history: History, cfg: Dict[s
         best = [i for i in free if stocked(i, aud)] or free
         slots[best[0]]["audience"] = aud
         taken.append(best[0])
+
+
+def _assign_ennico(slots: List[Dict[str, Any]], history: History, cfg: Dict[str, Any], date: dt.date) -> None:
+    """Ennico focus: `focus_slots` slots ask for the `ennico` format. Never a slot that already holds an exec
+    listener (executives and account leaders keep the headline window). Slots whose competency still has an
+    unused Ennico question in the bank come first, so the offline fallback keeps the promise too."""
+    if not ennico_on(cfg):
+        return
+    past_ids = {q.get("id") for q in history.all_questions(exclude_date=date)}
+    rng = _rng(date, "ennico")
+    order = [i for i in range(len(slots)) if not slots[i].get("audience")]
+    rng.shuffle(order)
+
+    def stocked(i: int) -> bool:
+        return any(is_ennico(q) and q["category"] == slots[i]["category"] and q["id"] not in past_ids
+                   for q in bank()["questions"])
+
+    order.sort(key=lambda i: not stocked(i))  # stable: stocked slots first, still shuffled within each group
+    for i in order[: int(ennico_cfg(cfg).get("focus_slots", 1) or 0)]:
+        slots[i]["format"] = ENNICO
 
 
 def _constraint_for(fmt: str, difficulty: int, level: int, rng: random.Random, force: bool = False,
@@ -215,7 +254,7 @@ def apply_exec_mode(questions: List[Dict[str, Any]], cfg: Dict[str, Any], date: 
     rng = _rng(date, "replies")
     last = ""
     for q in questions:
-        q["exec"] = bool(auds) and q.get("audience") in auds
+        q["exec"] = bool(auds) and q.get("audience") in auds and not is_ennico(q)
         if not q["exec"]:
             q.pop("exec_reply", None)
             continue
@@ -257,19 +296,26 @@ def pick_from_bank(slots: List[Dict[str, Any]], history: History, level: int, da
     out: List[Dict[str, Any]] = []
     for slot in slots:
         target = slot["difficulty"]
+        want_ennico = slot.get("format") == ENNICO
 
         def fresh(q: Dict[str, Any]) -> bool:
             return (q["id"] not in past_ids and q["text"] not in used_today
                     and not is_duplicate(q["text"], past_texts + used_today))
 
-        pool = [q for q in all_q if q["category"] == slot["category"] and fresh(q)]
+        def fits(q: Dict[str, Any]) -> bool:
+            # Ennico questions fill Ennico slots only, and an Ennico slot takes nothing else
+            return is_ennico(q) == want_ennico
+
+        pool = [q for q in all_q if q["category"] == slot["category"] and fits(q) and fresh(q)]
         if not pool:
             today_cats = {o["category"] for o in out}
-            pool = [q for q in all_q if q["category"] not in today_cats and fresh(q)]
+            pool = [q for q in all_q if q["category"] not in today_cats and fits(q) and fresh(q)]
         recycled = False
         if not pool:
             recycled = True
-            pool = [q for q in all_q if q["category"] == slot["category"] and q["text"] not in used_today]
+            pool = [q for q in all_q if q["category"] == slot["category"] and fits(q) and q["text"] not in used_today]
+            if not pool and want_ennico:
+                pool = [q for q in all_q if fits(q) and q["text"] not in used_today]
             pool.sort(key=lambda q: last_seen.get(q["id"], ""))
             pool = pool[: max(3, len(pool) // 3)]
         formats_today = [o["format"] for o in out]
@@ -327,6 +373,12 @@ def validate_candidates(cands: List[Dict[str, Any]], slots: List[Dict[str, Any]]
             continue
         category = raw.get("category") if raw.get("category") in categories() else slot["category"]
         fmt = raw.get("format") if raw.get("format") in frameworks() else "roleplay"
+        if slot.get("format") == ENNICO and fmt != ENNICO:
+            errors.append(f"slot {slot_no}: an Ennico slot needs format `ennico` "
+                          f"({frameworks()[ENNICO]}), got `{fmt}`")
+            continue
+        if fmt == ENNICO and slot.get("format") != ENNICO:
+            fmt = "pitch"  # the Ennico shape is kept for Ennico slots
         try:
             difficulty = int(raw.get("difficulty", slot["difficulty"]))
         except (TypeError, ValueError):
@@ -341,6 +393,10 @@ def validate_candidates(cands: List[Dict[str, Any]], slots: List[Dict[str, Any]]
                           f"({audiences()[need]['label']}), got `{audience}`")
             continue
         audience = audience or need or infer_audience(text)
+        if fmt == ENNICO and audiences().get(audience, {}).get("exec_mode"):
+            errors.append(f"slot {slot_no}: an Ennico slot's listener must not be an executive or account "
+                          f"leader, got `{audience}`")
+            continue
         listener = re.sub(r"\s+", " ", str(raw.get("listener") or "")).strip().replace("<", "").replace(">", "")[:48]
         cares = re.sub(r"\s+", " ", str(raw.get("cares") or "")).strip().replace("<", "").replace(">", "")[:80]
         q = {
@@ -404,16 +460,19 @@ def build_claude_prompt(plan: Dict[str, Any], history: History, cfg: Dict[str, A
 
     def listener(s: Dict[str, Any]) -> str:
         aud = s.get("audience")
-        if not aud and focus_on:
-            # today's exec slots are fixed; keep the rest varied
+        if not aud and (focus_on or s.get("format") == ENNICO):
+            # today's exec slots are fixed and Ennico slots never take one; keep the rest varied
             return "listener: your choice, but not an executive or account leader"
         if not aud:
             return "listener: your choice"
         return f"listener `{aud}` ({audiences()[aud]['label']}, cares about {audiences()[aud]['cares']})"
 
+    def shape(s: Dict[str, Any]) -> str:
+        return ", format `ennico`: an Ennico slot (see Ennico slots in the rubric)" if s.get("format") == ENNICO else ""
+
     slot_lines = "\n".join(
         f"- slot {s['slot']}: category `{s['category']}` ({categories()[s['category']]['label']}), "
-        f"difficulty {s['difficulty']}, {listener(s)}"
+        f"difficulty {s['difficulty']}, {listener(s)}{shape(s)}"
         for s in plan["slots"])
     context = ""
     if str(cfg.get("learner_context") or "").strip():

@@ -4,6 +4,27 @@ description: "Release history for FDE Impromptu Coach"
 
 # Changelog
 
+## Unreleased: Ennico mode for impromptu
+
+Adds an opt-in Ennico slot to the daily impromptu set. It trains persuasion without pressure in Cliff
+Ennico's shape, Ask → Fear or passion → Fix → After → Verdict, for listeners who can say no but are
+not executives or account leaders.
+
+**Added**
+
+* `fde-coach config --set ennico_mode.enabled=true` turns it on. `ennico_mode.focus_slots`, default 1,
+  sets how many of the five slots ask for the new `ennico` format. Ennico slots never take a slot that
+  holds an exec listener, and they prefer a competency with an unused Ennico question in the bank.
+* `references/ennico_design.md` holds the shape, the six-check rubric (Ask, Fear or passion, After,
+  Story, Verdict, Wry line, 0 to 2 each) and the drills outside the coach. `question_design.md` and
+  `answer_design.md` gain *Ennico slots* sections for the prompts.
+* `assets/question_bank.json` gains the `ennico` framework, four Ennico constraints and 13 Ennico
+  questions with coach notes, covering every competency except executive communication.
+* Ennico slides show the shape at every level, a "Land the verdict" cue at 0:45 and the six checks in
+  the speaker notes. The answer key keeps the exec ladder and adds the Ennico answer, validated to open
+  with a question and end on a short verdict, plus the six checks to score the take.
+* `scripts/tests/features/ennico_mode.feature` with one test per scenario in `test_ennico_mode.py`.
+
 ## Unreleased: Tailored closing question for Pronunciation and Legato
 
 Ends the untimed Session Complete slide, video closing frame and YouTube description for both

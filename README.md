@@ -129,6 +129,19 @@ fde-coach answers --open                          # today's answer key (after yo
 fde-coach config --set exec_mode.focus_slots=3    # more exec practice
 ```
 
+## New: Ennico mode, persuasion without pressure
+
+Some listeners can say no and are not executives: a shift lead, a procurement manager, a peer team's tech lead.
+Turn on Ennico mode and one of the five questions trains persuading them in Cliff Ennico's shape:
+*Ask → Fear or passion → Fix → After → Verdict*. Open with a question about their world, name the fear or passion
+you can fix, show the fix and the better day after, then land a one-line verdict. The slide carries the shape and a
+**Land the verdict** cue, and the answer key adds the Ennico answer and six checks to score your take
+([rubric](fde-impromptu-coach/references/ennico_design.md)).
+
+```bash
+fde-coach config --set ennico_mode.enabled=true   # one Ennico slot a day
+```
+
 ## New: FDE Learn, a daily first-principles learning track
 
 A second skill in this repo, [`fde-learn`](fde-learn/README.md). At **05:50** a topic drops into your public

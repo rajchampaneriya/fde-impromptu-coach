@@ -2,9 +2,11 @@
 """Stand-in for the `claude` CLI used by the tests: reads the slot plan from the
 prompt and answers with a Claude-Code-style JSON envelope.
 
-FAKE_CLAUDE_MODE: ok (default) | error | garbage | dupes | partial | fenced | wrong_listener
+FAKE_CLAUDE_MODE: ok (default) | error | garbage | dupes | partial | fenced | wrong_listener |
+wrong_format (an Ennico slot written as a roleplay)
 Also answers the pronunciation annotation prompts (library mode) and the exec
-answer key prompt (FAKE_CLAUDE_ANSWERS: ok (default) | long | error | garbage | partial).
+answer key prompt (FAKE_CLAUDE_ANSWERS: ok (default) | long | error | garbage | partial), with an
+Ennico answer for every Ennico slot.
 """
 import json
 import os
@@ -74,6 +76,9 @@ def main() -> int:
             listener, cares = next((p, c) for p, c in LISTENERS[aud] if p in text)
             item.update(audience="technical_peer" if mode == "wrong_listener" else aud,
                         listener=listener[0].upper() + listener[1:], cares=cares)
+        line = prompt.split(f"slot {slot}: ", 1)[1].split("\n", 1)[0] if f"slot {slot}: " in prompt else ""
+        if "format `ennico`" in line and mode != "wrong_format":
+            item.update(format="ennico", audience="business")
         questions.append(item)
     body = json.dumps({"questions": questions})
     if mode == "fenced":
@@ -254,6 +259,15 @@ def answer_key(prompt: str) -> int:
         }
         if "write `reply_answer`" in block:
             item["reply_answer"] = "The data access. Without it by Friday, go-live moves a week."
+        if "write `ennico`" in block:
+            item["ennico"] = [
+                {"move": "question", "text": "When did a late approval last cost your team a weekend?"},
+                {"move": "fear", "text": "I'd bet the worry is doing it all again at month-end."},
+                {"move": "story", "text": "A claims team we worked with cut weekend work by 60% in six weeks."},
+                {"move": "fix", "text": "The assistant drafts each approval, and a person signs it in one click."},
+                {"move": "after", "text": "Picture Friday at five: the queue is empty and nobody stays late."},
+                {"move": "verdict", "text": "Same team, fewer weekends."},
+            ]
         answers.append(item)
         if mode == "partial":
             break

@@ -67,7 +67,8 @@
     "explain": "Headline → Analogy → Why it matters to them",
     "opinion": "Point → Reason → Example → Point",
     "story": "Situation → Action → Result → Lesson",
-    "pitch": "Problem → Solution → Proof → Ask"
+    "pitch": "Problem → Solution → Proof → Ask",
+    "ennico": "Ask → Fear or passion → Fix → After → Verdict"
   },
   "constraints": [
     {
@@ -83,7 +84,8 @@
       "formats": [
         "roleplay",
         "explain",
-        "pitch"
+        "pitch",
+        "ennico"
       ]
     },
     {
@@ -101,7 +103,8 @@
         "roleplay",
         "pitch",
         "story",
-        "opinion"
+        "opinion",
+        "ennico"
       ]
     },
     {
@@ -175,6 +178,30 @@
       "formats": [
         "opinion",
         "roleplay"
+      ]
+    },
+    {
+      "text": "Open with a question about their world, not yours.",
+      "formats": [
+        "ennico"
+      ]
+    },
+    {
+      "text": "Tell one client story in under 20 seconds.",
+      "formats": [
+        "ennico"
+      ]
+    },
+    {
+      "text": "End on a one-line verdict, then stop.",
+      "formats": [
+        "ennico"
+      ]
+    },
+    {
+      "text": "Add one light, dry aside, then get back to the point.",
+      "formats": [
+        "ennico"
       ]
     }
   ],
@@ -1804,6 +1831,17 @@
       "cares": "an honest threat model, not a sales pitch"
     },
     {
+      "id": "TEC-21",
+      "category": "tech_translation",
+      "difficulty": 1,
+      "format": "ennico",
+      "text": "A warehouse shift lead asks why her team should trust the new AI pick list over the paper one they have used for eleven years. Win her over.",
+      "audience": "business",
+      "listener": "Warehouse shift lead",
+      "cares": "her team making the evening truck cut-off",
+      "coach_note": "Ask about the last night a mis-pick missed the truck, name that fear, show how the scanner flags a wrong pick, picture the team leaving on time, then one short verdict."
+    },
+    {
       "id": "DIS-13",
       "category": "discovery",
       "difficulty": 1,
@@ -1882,6 +1920,17 @@
       "audience": "business",
       "listener": "Winery management team",
       "cares": "growth without upsetting the founder"
+    },
+    {
+      "id": "DIS-21",
+      "category": "discovery",
+      "difficulty": 2,
+      "format": "ennico",
+      "text": "The clinic's office manager says her front desk doesn't need an AI scheduling assistant because they have always managed fine. You have one minute at her desk. Get her curious enough to try a pilot.",
+      "audience": "business",
+      "listener": "Clinic office manager",
+      "cares": "no-shows and a front desk that keeps up",
+      "coach_note": "Open with a question about last Monday's no-shows so the fear is hers, offer a two-week pilot on one doctor's diary, and close on one line she can repeat."
     },
     {
       "id": "PSH-13",
@@ -1964,6 +2013,17 @@
       "cares": "cutting costs without a revolt"
     },
     {
+      "id": "PSH-21",
+      "category": "pushback",
+      "difficulty": 3,
+      "format": "ennico",
+      "text": "The customer's lead engineer wants to skip your evaluation suite so the demo is ready by Friday. Persuade him to keep it without pulling rank.",
+      "audience": "technical_peer",
+      "listener": "Customer's lead engineer",
+      "cares": "a demo that works on Friday",
+      "coach_note": "Ask what happens if the model fails live in front of his boss, show the twenty-minute smoke run that protects the demo, picture a calm Friday, and finish on one line."
+    },
+    {
       "id": "CRI-13",
       "category": "crisis",
       "difficulty": 1,
@@ -2042,6 +2102,17 @@
       "audience": "exec",
       "listener": "Plant director",
       "cares": "his people safe and the facts established"
+    },
+    {
+      "id": "CRI-21",
+      "category": "crisis",
+      "difficulty": 4,
+      "format": "ennico",
+      "text": "After last week's outage, the support manager wants the AI triage switched off for good, and her agents are exhausted. Persuade her to keep it on for one more week with safeguards.",
+      "audience": "business",
+      "listener": "Support manager",
+      "cares": "her agents not taking the blame again",
+      "coach_note": "Ask how her agents felt during the outage, take the blame off them, show the safeguards and an off switch she controls, picture a lighter queue, and end in one sentence."
     },
     {
       "id": "INF-13",
@@ -2124,6 +2195,39 @@
       "cares": "a fair process nobody can challenge"
     },
     {
+      "id": "INF-21",
+      "category": "influence",
+      "difficulty": 2,
+      "format": "ennico",
+      "text": "A claims supervisor who was never consulted about the rollout refuses to send her team to your training. Persuade her to come to the next session herself.",
+      "audience": "business",
+      "listener": "Claims supervisor",
+      "cares": "being heard before her team's work changes",
+      "coach_note": "Ask what the last rollout cost her team, name what drives the refusal, which is protecting her people, invite her to shape the training, and end on a short verdict."
+    },
+    {
+      "id": "INF-22",
+      "category": "influence",
+      "difficulty": 4,
+      "format": "ennico",
+      "text": "The platform team owns the deployment pipeline and sees your agent rollout as more on-call pain. Persuade their tech lead to give you a release slot this month.",
+      "audience": "technical_peer",
+      "listener": "Platform tech lead",
+      "cares": "fewer pages in the middle of the night",
+      "coach_note": "Ask about the last 3 a.m. page, show how the canary and the rollback switch keep pages down, picture a quiet on-call week, and close with one plain verdict."
+    },
+    {
+      "id": "INF-23",
+      "category": "influence",
+      "difficulty": 5,
+      "format": "ennico",
+      "text": "The plant's union representative believes your inspection model is the first step to cutting jobs, and her members will walk out of the briefing if she says so. Win her trust before the shift starts.",
+      "audience": "business",
+      "listener": "Union representative",
+      "cares": "her members' jobs and safety",
+      "coach_note": "Start with a real question about the injuries her members fear, take the job worry seriously, say what the model decides and what it never decides, offer her a seat on the review, and end in one sentence."
+    },
+    {
       "id": "PRI-13",
       "category": "prioritization",
       "difficulty": 1,
@@ -2202,6 +2306,17 @@
       "audience": "exec",
       "listener": "Vice-chancellor",
       "cares": "funding the programme without a public fight"
+    },
+    {
+      "id": "PRI-21",
+      "category": "prioritization",
+      "difficulty": 3,
+      "format": "ennico",
+      "text": "Two teams want the same two weeks of your time, and the finance operations manager is first in line. Persuade her to wait a fortnight and still come out ahead.",
+      "audience": "business",
+      "listener": "Finance operations manager",
+      "cares": "a month-end close without overtime",
+      "coach_note": "Ask how the last month-end went, tie the wait to a cleaner close, offer something she gets this week, and land one sentence that makes waiting the smart move."
     },
     {
       "id": "OWN-13",
@@ -2284,6 +2399,17 @@
       "cares": "a result he can repeat to the board"
     },
     {
+      "id": "OWN-21",
+      "category": "ownership",
+      "difficulty": 3,
+      "format": "ennico",
+      "text": "The interviewer asks: \"Why should we hire someone who once broke production?\" Make the case, using a mistake of your own.",
+      "audience": "interviewer",
+      "listener": "Hiring manager",
+      "cares": "whether you own mistakes or hide them",
+      "coach_note": "Open with a question about the engineers they trust most, tell the outage story in twenty seconds, show the fix and what you changed after it, and end on one honest line."
+    },
+    {
       "id": "TRU-13",
       "category": "trust_ethics",
       "difficulty": 1,
@@ -2362,6 +2488,17 @@
       "audience": "technical_peer",
       "listener": "Agency engineer",
       "cares": "doing right without losing her job"
+    },
+    {
+      "id": "TRU-21",
+      "category": "trust_ethics",
+      "difficulty": 4,
+      "format": "ennico",
+      "text": "The customer's privacy counsel wants every AI conversation deleted after 24 hours, which would end your quality reviews. Persuade her to accept a 30-day log with personal data removed.",
+      "audience": "business",
+      "listener": "Privacy counsel",
+      "cares": "no personal data she cannot defend",
+      "coach_note": "Ask what she would need to defend in an audit, name that fear, show the redaction and the 30-day expiry, picture the audit going well, and finish on one line."
     },
     {
       "id": "LEA-13",
@@ -2444,6 +2581,17 @@
       "cares": "whether you will fix it or flee"
     },
     {
+      "id": "LEA-21",
+      "category": "leadership",
+      "difficulty": 2,
+      "format": "ennico",
+      "text": "Your delivery team is tired after three launches in a row, and you need two volunteers for one more customer pilot. Make it something they want to join.",
+      "audience": "business",
+      "listener": "Your delivery team",
+      "cares": "a break and work worth their time",
+      "coach_note": "Ask what they want from the next project, name the pull of shipping something real, promise the protected time after it, and close on a line that sounds like an invitation."
+    },
+    {
       "id": "COM-13",
       "category": "commercial",
       "difficulty": 1,
@@ -2524,6 +2672,17 @@
       "cares": "money back and an honest explanation"
     },
     {
+      "id": "COM-21",
+      "category": "commercial",
+      "difficulty": 3,
+      "format": "ennico",
+      "text": "The procurement manager says your platform costs twice what their spreadsheet macros cost to run. Persuade him the pilot is worth the budget without offering a discount.",
+      "audience": "business",
+      "listener": "Procurement manager",
+      "cares": "a price he can defend to finance",
+      "coach_note": "Ask what the macros cost the day they break, name the risk he carries for them, show the price per case handled, picture his finance review, and close on one line."
+    },
+    {
       "id": "AMB-13",
       "category": "ambiguity",
       "difficulty": 1,
@@ -2602,6 +2761,17 @@
       "audience": "exec",
       "listener": "Chief digital officer",
       "cares": "not wasting a quarter or breaking a rule"
+    },
+    {
+      "id": "AMB-21",
+      "category": "ambiguity",
+      "difficulty": 4,
+      "format": "ennico",
+      "text": "Your pilot made inspections faster but missed two rare defects that a person caught. The quality lead wants to stop today. Persuade her to run phase two with a human check instead.",
+      "audience": "business",
+      "listener": "Quality lead",
+      "cares": "no defect reaching a customer",
+      "coach_note": "Ask what one missed defect costs her, own the two misses plainly, show the human check that catches them, picture faster lines with no escapes, and close on a one-line verdict."
     }
   ]
 }

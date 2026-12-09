@@ -8,6 +8,8 @@ Each question gets an *answer ladder*, the shape the learner is training:
 3. The detail to hold back and offer if asked.
 4. The trap: what a technically strong but wrong-for-this-listener answer does.
 5. For exec slides with a reply ("What's the biggest risk?"): the next 20 seconds.
+6. For Ennico slots (ennico_mode): the same moment as a 60-second Ennico answer
+   (Ask -> Fear or passion -> Fix -> After -> Verdict) and the six checks to score the take.
 
 The answers are written by Claude headless after recording (never before: they
 would spoil the surprise), validated against the rubric in
@@ -26,7 +28,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from . import macos
+from . import ennico, macos
 from .config import REFERENCES_DIR
 from .state import LockBusy, _read_json, _write_json, file_lock, now, today
 
@@ -89,6 +91,8 @@ def build_prompt(session: Dict[str, Any], cfg: Dict[str, Any], slots: Sequence[i
         reply = q.get("exec_reply") or {}
         if reply.get("kind") in REPLY_NEEDS_ANSWER:
             lines.append(f"  Reply after the headline window: “{reply['line']}” → write `reply_answer`.")
+        if q.get("format") == ennico.FORMAT:
+            lines.append("  Ennico slot → also write `ennico` (see Ennico slots in the rubric).")
         blocks.append("\n".join(lines))
     context = ""
     if str(cfg.get("learner_context") or "").strip():
@@ -97,15 +101,47 @@ def build_prompt(session: Dict[str, Any], cfg: Dict[str, Any], slots: Sequence[i
     if feedback:
         fb = "\n\nYour previous attempt was rejected for these reasons; fix them:\n" + "\n".join(f"- {f}" for f in feedback)
     limits = akcfg(cfg)
+    ennico_limits = ""
+    if any(q.get("format") == ennico.FORMAT for i, q in enumerate(session["questions"], 1) if i in slots):
+        lo, hi = _ennico_word_limits(cfg)
+        ennico_limits = f" The Ennico answer must be {lo}–{hi} words in total."
     return (
         "You are writing the exec answer key for a learner training for the "
         f"{cfg.get('role', 'Forward Deployed Engineer')} role: model answers they read right after answering "
         "these questions out loud. Do not use any tools. Do not ask questions. Reply with the JSON object only.\n\n"
         f"# Rubric\n\n{rubric}{context}\n\n"
         f"# Answer key slots\n\nThe exec answer must be {int(limits.get('min_words', 20))}–"
-        f"{int(limits.get('max_words', 70))} words in total.\n\n" + "\n".join(blocks) + fb +
+        f"{int(limits.get('max_words', 70))} words in total.{ennico_limits}\n\n" + "\n".join(blocks) + fb +
         "\n\nReturn only the JSON object described in the Output schema section."
     )
+
+
+def _ennico_word_limits(cfg: Dict[str, Any]) -> Tuple[int, int]:
+    nc = cfg.get("ennico_mode") or {}
+    return int(nc.get("answer_min_words", 45)), int(nc.get("answer_max_words", 130))
+
+
+def _validate_ennico(raw: Dict[str, Any], slot: int, cfg: Dict[str, Any]) -> Tuple[Optional[List[Dict[str, str]]], str]:
+    """The Ennico answer of an Ennico slot (tagged sentences), or why it was rejected."""
+    moves = raw.get("ennico")
+    if not isinstance(moves, list) or not len(ennico.REQUIRED_MOVES) <= len(moves) <= len(ennico.MOVES):
+        return None, f"slot {slot}: an Ennico slot needs `ennico`, 5 or 6 tagged sentences"
+    parts = [{"move": str((m or {}).get("move", "")).strip(), "text": _clean((m or {}).get("text"), 400)}
+             for m in moves if isinstance(m, dict)]
+    names = [p["move"] for p in parts]
+    if (len(parts) != len(moves) or any(n not in ennico.MOVES for n in names) or len(set(names)) != len(names)
+            or any(n not in names for n in ennico.REQUIRED_MOVES) or any(not p["text"] for p in parts)):
+        return None, (f"slot {slot}: the Ennico answer must use {', '.join(ennico.REQUIRED_MOVES)} once each, "
+                      f"plus story at most once (got {names})")
+    if names[0] != "question" or not parts[0]["text"].endswith("?"):
+        return None, f"slot {slot}: the Ennico answer must open with a question to the listener, ending in ?"
+    if names[-1] != "verdict" or words(parts[-1]["text"]) > ennico.VERDICT_MAX_WORDS:
+        return None, f"slot {slot}: the Ennico answer must end on a verdict of at most 12 words"
+    lo, hi = _ennico_word_limits(cfg)
+    total = sum(words(p["text"]) for p in parts)
+    if not lo <= total <= hi:
+        return None, f"slot {slot}: the Ennico answer must be {lo}-{hi} words (got {total})"
+    return parts, ""
 
 
 def validate(raw_items: Any, session: Dict[str, Any], cfg: Dict[str, Any],
@@ -163,6 +199,12 @@ def validate(raw_items: Any, session: Dict[str, Any], cfg: Dict[str, Any],
                               "in at most 45 words")
                 continue
             item["reply_answer"] = reply
+        if q.get("format") == ennico.FORMAT:
+            parts_e, why = _validate_ennico(raw, slot, cfg)
+            if parts_e is None:
+                errors.append(why)
+                continue
+            item["ennico"] = parts_e
         accepted[slot] = item
     return accepted, errors
 
@@ -374,6 +416,9 @@ color:var(--muted)}
 .chip{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:600}
 .m-headline{background:var(--blue-soft);color:var(--blue)}.m-so_what{background:var(--teal-soft);color:var(--teal)}
 .m-ask{background:var(--amber-soft);color:var(--amber)}.m-offer{background:var(--violet-soft);color:var(--violet)}
+.e-question{background:var(--blue-soft);color:var(--blue)}.e-fear{background:var(--red-soft);color:var(--red)}
+.e-story{background:var(--amber-soft);color:var(--amber)}.e-fix{background:var(--teal-soft);color:var(--teal)}
+.e-after{background:var(--violet-soft);color:var(--violet)}.e-verdict{background:var(--ink);color:var(--card)}
 .arrow{color:var(--faint)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px;margin:0 0 22px;
 position:relative}
@@ -409,6 +454,9 @@ letter-spacing:.04em}
 margin:0 0 16px}
 .fill li .blank{border-bottom:1px dashed var(--faint);color:var(--faint);min-height:24px}
 .coach{font-size:15px;color:var(--muted);margin:14px 0 0}
+.ennico{border-top:1px dashed var(--line);padding-top:14px}.ennico .moves li{grid-template-columns:138px 1fr}
+.score{background:var(--blue-tint);border-radius:12px;padding:14px 16px;margin-top:18px;font-size:15px}
+.score ol{margin:4px 0 0;padding-left:20px}.score li{margin:3px 0}.score .hint{margin:8px 0 0;color:var(--muted)}
 .drill{margin-top:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 button{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;
 background:var(--blue);color:var(--on-blue,#fff)}
@@ -424,7 +472,7 @@ footer{color:var(--faint);font-size:13px;margin-top:30px}
 a{color:var(--blue)}
 .day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:0 0 14px}
 .day h2{font-size:17px;margin:0 0 6px}.day ol{margin:0;padding-left:20px}.day li{margin:3px 0}
-@media (max-width:640px){.how,.cols{grid-template-columns:1fr}.moves li{grid-template-columns:1fr;gap:4px}
+@media (max-width:640px){.how,.cols{grid-template-columns:1fr}.moves li,.ennico .moves li{grid-template-columns:1fr;gap:4px}
 h1{font-size:28px}.card{padding:20px 18px}}
 @media print{body{background:#fff}.drill{display:none}.card{break-inside:avoid;border-color:#ccc}}
 """
@@ -460,11 +508,34 @@ def _listener_html(q: Dict[str, Any]) -> str:
     return f'<p class="to">To <b>{_e(q["listener"])}</b>{cares}</p>'
 
 
+def _ennico_checks_html() -> str:
+    """The six Ennico checks to score the take while watching the video."""
+    items = "".join(f"<li>{_e(c)}</li>" for c in ennico.CHECKS)
+    return ('<div class="score"><p class="label">Score your take, 0 to 2 for each check</p>'
+            f"<ol>{items}</ol><p class=\"hint\">Take the lowest check as tomorrow's one fix.</p></div>")
+
+
+def _ennico_html(a: Dict[str, Any], cfg: Dict[str, Any]) -> str:
+    """The same moment as a 60-second Ennico answer, each sentence tagged with its move."""
+    parts = a.get("ennico") or []
+    if not parts:
+        return ""
+    total = sum(words(p["text"]) for p in parts)
+    rows = "".join(f'<li><span class="chip e-{p["move"]}">{ennico.MOVE_LABELS[p["move"]]}</span>'
+                   f'<span class="speak">{_e(p["text"])}</span></li>' for p in parts)
+    return ('<div class="ennico"><div class="row"><p class="label">The Ennico answer</p>'
+            f'<span class="timing">{total} words · about {_seconds(total, cfg)} s aloud</span></div>'
+            f'<ul class="moves">{rows}</ul></div>')
+
+
 def _card(i: int, q: Dict[str, Any], a: Optional[Dict[str, Any]], cfg: Dict[str, Any]) -> str:
     window = int((cfg.get("exec_mode") or {}).get("headline_seconds", 25))
+    is_ennico = q.get("format") == ennico.FORMAT
     meta = [f'<span class="q">Q{i}</span>', _e(q.get("category_label", "")), f"Difficulty {_e(q.get('difficulty'))}/5"]
     if q.get("exec"):
         meta.append(f'<span class="badge">Exec · {window} s headline window</span>')
+    if is_ennico:
+        meta.append('<span class="badge">Ennico slot</span>')
     meta_html = meta[0] + " " + SEP.join(meta[1:])
     head = (f'<div class="meta">{meta_html}</div>'
             f"{_listener_html(q)}"
@@ -478,7 +549,8 @@ def _card(i: int, q: Dict[str, Any], a: Optional[Dict[str, Any]], cfg: Dict[str,
                 '<div class="pending">Model answer pending: Claude wasn’t reachable. It fills in by itself; '
                 'meanwhile, write your own in the exec shape below and say it aloud.</div>'
                 f'<p class="label">Your exec answer, in {window} seconds</p><ul class="moves fill">{rows}</ul>'
-                f'<p class="coach"><b>What a strong answer does:</b> {_e(q.get("coach_note"))}</p></section>')
+                f'<p class="coach"><b>What a strong answer does:</b> {_e(q.get("coach_note"))}</p>'
+                f'{_ennico_checks_html() if is_ennico else ""}</section>')
     total = sum(words(p["text"]) for p in a["answer"])
     secs = _seconds(total, cfg)
     strip = "".join(f'<i class="s-{p["move"]}" style="width:{100 * words(p["text"]) / max(1, total):.1f}%" '
@@ -505,11 +577,12 @@ def _card(i: int, q: Dict[str, Any], a: Optional[Dict[str, Any]], cfg: Dict[str,
         f'<div class="row"><p class="label">The exec answer</p>'
         f'<span class="timing">{total} words · about {secs} s aloud</span></div>'
         f'<div class="strip" aria-hidden="true">{strip}</div>{budget}'
-        f'<ul class="moves">{moves}</ul>{reply_html}'
+        f'<ul class="moves">{moves}</ul>{reply_html}{_ennico_html(a, cfg) if is_ennico else ""}'
         '<div class="cols">'
         f'<div class="hold"><p class="label">Hold back — offer if asked</p><ul>'
         + "".join(f"<li>{_e(d)}</li>" for d in a["detail"]) + "</ul></div>"
         f'<div class="trap"><p class="label">The trap</p>{_e(a["trap"])}</div></div>'
+        f'{_ennico_checks_html() if is_ennico else ""}'
         '<div class="drill"><button class="say" type="button">Say it back</button>'
         f'<div class="timer" role="progressbar" aria-label="{window} second timer"><i></i></div>'
         '<span class="done">✓ Said back</span></div></section>'
@@ -524,6 +597,11 @@ def render_page(session: Dict[str, Any], answers: Dict[int, Dict[str, Any]], cfg
     cards = "".join(_card(i, q, answers.get(i), cfg) for i, q in enumerate(session["questions"], 1))
     legend = (" <span class='arrow'>→</span> ".join(f'<span class="chip m-{m}">{MOVE_LABELS[m]}</span>'
                                                          for m in MOVES))
+    ennico_legend = ""
+    if any(q.get("format") == ennico.FORMAT for q in session["questions"]):
+        chips = " <span class='arrow'>→</span> ".join(f'<span class="chip e-{m}">{ennico.MOVE_LABELS[m]}</span>'
+                                                       for m in ennico.REQUIRED_MOVES)
+        ennico_legend = f'\n<div class="shape-legend">Ennico slots: {chips}</div>'
     status = "" if ready == n else f" · {ready} of {n} model answers so far"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -537,7 +615,7 @@ def render_page(session: Dict[str, Any], answers: Dict[int, Dict[str, Any]], cfg
 <div><b>2 · Read the exec answer</b>Once, aloud, at speaking pace: about {window} seconds.</div>
 <div><b>3 · Say it back</b>The answer blurs and a {window}-second bar runs. Say it in your own words, then compare.</div>
 </div>
-<div class="shape-legend">The shape: {legend}</div>
+<div class="shape-legend">The shape: {legend}</div>{ennico_legend}
 {cards}
 <footer>Written by Claude after your session from the rubric in references/answer_design.md. Model answers are one good
 way to say it, not the only one: keep your own words, borrow the shape. <a href="index.html">Every day’s one-breath

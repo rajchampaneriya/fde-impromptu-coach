@@ -98,6 +98,7 @@ full intent map.
 | "Only executives, no account leaders" | `fde-coach config --set 'exec_mode.focus_audiences=["exec"]'` |
 | "Longer / shorter headline window" | `fde-coach config --set exec_mode.headline_seconds=30` |
 | "Turn exec mode off" / "no answer key" | `fde-coach config --set exec_mode.enabled=false` / `--set answer_key.enabled=false` |
+| "Ennico mode", "speak like Cliff Ennico", "persuade without pressure" | `fde-coach config --set ennico_mode.enabled=true` (one Ennico slot a day; then `generate --replace` if today is not recorded yet). `ennico_mode.focus_slots=2` for two, `ennico_mode.enabled=false` to stop |
 | "Remind me at another time", "run at 6:15" | `fde-coach config --set daily_time=06:15` (reinstalls the schedule) or `--set 'reminders.times=["07:00","12:00","20:00"]'` |
 | "Only impromptu when I need it", "stop the daily impromptu" | `fde-coach config --set daily_enabled=false` (no 05:30 run, reminders or calendar alerts for impromptu; `fde-coach session --detach` still records on demand; `daily_enabled=true` brings the routine back) |
 | "I recorded it myself / on my phone" | `fde-coach complete --video /path/to/file` (or `--no-video` if no usable file) |
@@ -191,6 +192,27 @@ an offer to go into detail**.
   25-second bar, then compare). Offline, the page still opens with the coach
   note and a fill-in exec shape; the 15-minute tick fills in the model answers
   later. `answers/index.html` collects every day's one-breath lines.
+
+## Ennico mode
+
+Off by default (`ennico_mode.enabled`). It trains persuasion without pressure in
+Cliff Ennico's shape, *Ask → Fear or passion → Fix → After → Verdict*, for
+listeners who can say no but are not executives or account leaders: frontline
+leads, managers, procurement, legal, the learner's own team, a peer team's tech
+lead or an interviewer. Rubric and design: `references/ennico_design.md`.
+
+- **Ennico slots:** `focus_slots` (default 1) of the five slots ask for the
+  format `ennico`, never a slot holding an exec listener. Claude writes them from
+  the *Ennico slots* section of `references/question_design.md`; a question in
+  another format is rejected and the slot is filled from the 13 Ennico questions
+  in the bank (one or more per competency except executive communication).
+- **On the slide:** the Ennico shape at every level (`show_shape_hint`), a
+  "Land the verdict" cue at 0:45 (`wrap_up_cue`) and the six checks in the
+  speaker notes.
+- **In the answer key:** the exec ladder stays, and the card adds the Ennico
+  answer (5 or 6 tagged sentences, 45 to 130 words, opening with a question and
+  ending on a verdict of 12 words at most) and the six checks to score the take,
+  0 to 2 each.
 
 ## How the reading passages are chosen
 
@@ -287,11 +309,12 @@ YouTube setup and an optional `pmset` wake schedule.
 - `scripts/tools/build_passage_library.py` — builds and `verify`s `assets/passages.json`
   from `assets/passage_sources.json` + `assets/passage_annotations.json`
 - `scripts/tests/` — `~/FDE-Impromptu/venv/bin/python -m unittest discover -s scripts/tests` (dry-run, safe anywhere; needs the venv because the CLI imports `pptx`)
-- `scripts/tests/features/*.feature` — Gherkin scenarios for exec mode and the answer key; `test_exec_mode.py`
-  has one Given/When/Then test per scenario and fails if the two drift apart
+- `scripts/tests/features/*.feature` — Gherkin scenarios for exec mode, the answer key and Ennico mode;
+  `test_exec_mode.py` and `test_ennico_mode.py` have one Given/When/Then test per scenario and fail if the two drift apart
 - `references/unslop.md` — the Unslop pass: numbered rules every skill runs on text before it reaches the learner
 - `references/question_design.md` — question rubric and JSON schema (incl. listeners and exec slots)
-- `references/answer_design.md` — exec answer key rubric and JSON schema
+- `references/answer_design.md` — exec answer key rubric and JSON schema (incl. the Ennico answer)
+- `references/ennico_design.md` — Ennico mode: the shape, the six-check rubric, where Ennico slots go
 - `references/pronunciation_design.md` — legacy (AI-written) paragraph rubric and JSON schema
 - `references/pronunciation_annotation.md` — coach-note rubric for library mode (Claude marks up words only)
 - `references/legato_design.md` — legato practice design: drills, marks, levels, research basis
