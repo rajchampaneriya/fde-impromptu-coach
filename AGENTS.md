@@ -223,9 +223,9 @@ spec/case/                      the plans Case Drill was built from
      `references/<name>_design.md`.
 - **Docs.** Do not write how many skills or launchd agents there are. Write "every skill" or "every agent", because the
   number goes stale with the next practice. You may state the size of the question bank, the case bank, the passage
-  library and the learning path. `test_agent_navigation.py` compares those numbers with the data. `architecture.png` is
-  a picture of `architecture.drawio`, so change both together. `CHANGELOG.md` and the design notes describe the past,
-  and their numbers stay as they are.
+  library and the learning path. `test_agent_navigation.py` compares those numbers with the data. `architecture.png` and
+  `claude-writes-code-checks.png` are exported from the `.drawio` files with the same names, so change each pair
+  together. `CHANGELOG.md` and the design notes describe the past, and their numbers stay as they are.
 - **Curriculum.** Edit `assets/learning_path.json`, then run `python3 scripts/tools/build_curriculum.py`.
 - **Talks.** `assets/talks.json` is the Weekend Stage curriculum. It holds links, segment labels and times, delivery
   notes of at most 60 words a talk, Take B prompts and Take C twists. `stage.validate_catalogue()` refuses a transcript

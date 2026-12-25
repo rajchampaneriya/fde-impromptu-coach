@@ -1,0 +1,52 @@
+<mxfile host="fde-impromptu-coach">
+    <diagram id="fde-write-check" name="Claude writes, code checks">
+        <mxGraphModel dx="890" dy="360" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="890" pageHeight="360" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="plan" parent="1" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontSize=14;fontColor=#111111;fillColor=#FFFFFF;strokeColor=#111111;strokeWidth=1.5;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=6;spacingTop=4;spacingBottom=4;" value="&lt;b&gt;Code plans&lt;/b&gt;&lt;br&gt;Sets what to ask for in each slot." vertex="1">
+                    <mxGeometry x="20" y="80" width="170" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="claude" parent="1" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontSize=14;fontColor=#111111;fillColor=#FFFFFF;strokeColor=#111111;strokeWidth=1.5;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=6;spacingTop=4;spacingBottom=4;" value="&lt;b&gt;Claude writes&lt;/b&gt;&lt;br&gt;Uses the rubric, the plan and your history." vertex="1">
+                    <mxGeometry x="240" y="80" width="190" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="check" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontSize=14;fontStyle=1;fontColor=#111111;fillColor=#FFFFFF;strokeColor=#111111;strokeWidth=2;align=center;verticalAlign=middle;" value="Code&lt;br&gt;checks it" vertex="1">
+                    <mxGeometry x="480" y="68" width="150" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="deck" parent="1" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontSize=14;fontColor=#111111;fillColor=#FFFFFF;strokeColor=#111111;strokeWidth=1.5;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=6;spacingTop=4;spacingBottom=4;" value="&lt;b&gt;Slide deck&lt;/b&gt;&lt;br&gt;Every slot is filled." vertex="1">
+                    <mxGeometry x="720" y="80" width="150" height="96" as="geometry"/>
+                </mxCell>
+                <mxCell id="bank" parent="1" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontSize=14;fontColor=#111111;fillColor=#FAFAFA;strokeColor=#555555;strokeWidth=1;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=6;spacingTop=4;spacingBottom=4;" value="&lt;b&gt;Built-in bank&lt;/b&gt;&lt;br&gt;Fills the slot with an item written in advance." vertex="1">
+                    <mxGeometry x="455" y="250" width="200" height="84" as="geometry"/>
+                </mxCell>
+                <mxCell id="e_plan" edge="1" parent="1" source="plan" target="claude" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+                    <mxGeometry relative="1" as="geometry"></mxGeometry>
+                </mxCell>
+                <mxCell id="e_claude" edge="1" parent="1" source="claude" target="check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+                    <mxGeometry relative="1" as="geometry"></mxGeometry>
+                </mxCell>
+                <mxCell id="e_pass" edge="1" parent="1" source="check" target="deck" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+                    <mxGeometry relative="1" as="geometry"></mxGeometry>
+                </mxCell>
+                <mxCell id="e_retry" edge="1" parent="1" source="check" target="claude" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=0.5;exitY=0;entryX=0.5;entryY=0;">
+                    <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="555" y="40"/><mxPoint x="335" y="40"/></Array></mxGeometry>
+                </mxCell>
+                <mxCell id="e_fail" edge="1" parent="1" source="check" target="bank" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+                    <mxGeometry relative="1" as="geometry"></mxGeometry>
+                </mxCell>
+                <mxCell id="e_bank" edge="1" parent="1" source="bank" target="deck" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=block;endFill=1;endSize=5;startSize=5;exitX=1;exitY=0.5;entryX=0.5;entryY=1;">
+                    <mxGeometry relative="1" as="geometry"></mxGeometry>
+                </mxCell>
+                <mxCell id="l_retry" parent="1" style="text;html=1;whiteSpace=wrap;fontFamily=Helvetica;fontSize=14;fontColor=#111111;verticalAlign=middle;align=center;" value="Fails once and goes back with the reasons" vertex="1">
+                    <mxGeometry x="295" y="14" width="300" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="l_pass" parent="1" style="text;html=1;whiteSpace=wrap;fontFamily=Helvetica;fontSize=14;fontColor=#111111;verticalAlign=middle;align=center;" value="Passes" vertex="1">
+                    <mxGeometry x="640" y="102" width="66" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="l_fail" parent="1" style="text;html=1;whiteSpace=wrap;fontFamily=Helvetica;fontSize=14;fontColor=#111111;verticalAlign=middle;align=left;" value="Fails twice, or no network" vertex="1">
+                    <mxGeometry x="565" y="208" width="190" height="22" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

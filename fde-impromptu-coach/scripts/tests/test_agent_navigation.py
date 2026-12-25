@@ -29,7 +29,8 @@ IN_CLONE = AGENTS.is_file() and (SKILL_DIR / "link_skills.sh").is_file()
 
 # Docs that describe the repo as it is now. CHANGELOG.md and the design notes in references/
 # record the past, so their numbers stay as they were.
-CURRENT_DOCS = ("AGENTS.md", "README.md", "architecture.drawio", "fde-impromptu-coach/README.md",
+CURRENT_DOCS = ("AGENTS.md", "README.md", "architecture.drawio", "claude-writes-code-checks.drawio",
+                "fde-impromptu-coach/README.md",
                 "fde-impromptu-coach/SKILL.md", "fde-impromptu-coach/references/troubleshooting.md",
                 "fde-impromptu-coach/references/passage_sources.md", "fde-impromptu-coach/install.sh",
                 "fde-impromptu-coach/uninstall.sh", "fde-impromptu-coach/link_skills.sh",

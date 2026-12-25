@@ -247,15 +247,7 @@ A skill turns what you say into one of its commands, so an agent never builds a 
 The tool runs Claude Code in the background (`claude -p`) and gets JSON back. Code plans what to ask for, such as the
 category, the level and the listener of each question. Then it checks every item and picks what reaches a slide.
 
-```mermaid
-%%{init: {"theme": "neutral"}}%%
-flowchart LR
-  plan["Code plans<br/>each slot"] --> claude["Claude writes it from<br/>the rubric, the plan<br/>and your history"]
-  claude --> check{"Code<br/>checks it"}
-  check -->|passes| deck["Slide<br/>deck"]
-  check -->|fails once:<br/>back with the reasons| claude
-  check -->|fails twice,<br/>or no network| bank["Built-in<br/>bank"] --> deck
-```
+![Flow diagram. Code plans each slot, Claude writes the item, and code checks it. An item that passes goes into the slide deck. An item that fails once goes back to Claude with the reasons. After a second failure, or with no network, the built-in bank fills the slot.](claude-writes-code-checks.png)
 
 | Claude writes | Code checks | Without Claude |
 |---|---|---|

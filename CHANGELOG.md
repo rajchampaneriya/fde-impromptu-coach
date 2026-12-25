@@ -7,6 +7,13 @@ description: "Release history for FDE Impromptu Coach"
 Each heading has the date of the change. A heading with a version number starts a release, and the release holds every
 change from there down to the next version heading. GitHub has releases from v10.0.0 on.
 
+## 2026-12-25: a draw.io diagram in place of Mermaid
+
+**Changed**
+
+- The README shows how Claude writes and code checks each item with `claude-writes-code-checks.png`, exported from
+  `claude-writes-code-checks.drawio`. It replaces a Mermaid block and matches the style of the architecture diagram.
+
 ## v10.0.0, 2026-12-24: releases and packages
 
 This is the first release on GitHub. It holds every change since v9.
